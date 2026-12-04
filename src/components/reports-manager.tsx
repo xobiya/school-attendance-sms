@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   BarChart,
   Bar,
@@ -44,6 +45,7 @@ import type {
   DailyTrendItem,
   GradeComparisonItem,
   ChronicAbsenteeItem,
+  StudentReportItem,
   SmsAnalyticsData,
 } from "@/lib/services/reports.service";
 
@@ -51,23 +53,43 @@ interface ReportsManagerProps {
   dailyTrends: DailyTrendItem[];
   gradeComparisons: GradeComparisonItem[];
   chronicAbsentees: ChronicAbsenteeItem[];
+  studentReports?: StudentReportItem[];
+  classes?: Array<{ id: string; name: string }>;
   smsAnalytics: SmsAnalyticsData;
   overallAttendanceRate: number;
-  initialTab?: "daily" | "grades" | "recurring" | "sms";
+  initialTab?: "daily" | "grades" | "students" | "recurring" | "sms";
+  initialFilters?: { from: string; to: string; classId: string };
 }
 
 export function ReportsManager({
   dailyTrends,
   gradeComparisons,
   chronicAbsentees,
+  studentReports = [],
+  classes = [],
   smsAnalytics,
   overallAttendanceRate,
   initialTab = "daily",
+  initialFilters = { from: "", to: "", classId: "" },
 }: ReportsManagerProps) {
+  const router = useRouter();
   const { t, locale } = useI18n();
-  const [activeTab, setActiveTab] = React.useState<"daily" | "grades" | "recurring" | "sms">(
-    initialTab
-  );
+  const [activeTab, setActiveTab] = React.useState<
+    "daily" | "grades" | "students" | "recurring" | "sms"
+  >(initialTab);
+  const [fromDate, setFromDate] = React.useState(initialFilters.from);
+  const [toDate, setToDate] = React.useState(initialFilters.to);
+  const [selectedClassId, setSelectedClassId] = React.useState(initialFilters.classId);
+
+  const applyFilters = (e: React.FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (fromDate) params.set("from", fromDate);
+    if (toDate) params.set("to", toDate);
+    if (selectedClassId) params.set("classId", selectedClassId);
+    params.set("tab", activeTab);
+    router.push(`/reports?${params.toString()}`);
+  };
 
   const carrierPieData = [
     { name: "Ethio Telecom", value: smsAnalytics.ethioCredits, color: "#10b981" },
@@ -85,6 +107,11 @@ export function ReportsManager({
       csv += "Class,Total Students,Present,Absent,Attendance Rate\n";
       gradeComparisons.forEach((g) => {
         csv += `"${g.className}",${g.totalStudents},${g.present},${g.absent},${g.attendanceRate}%\n`;
+      });
+    } else if (activeTab === "students") {
+      csv += "Student,Admission No,Class,Present,Absent,Late,Leave,Total,Rate\n";
+      studentReports.forEach((s) => {
+        csv += `"${s.studentName}",${s.admissionNo},"${s.className}",${s.present},${s.absent},${s.late},${s.leave},${s.total},${s.attendanceRate}%\n`;
       });
     } else if (activeTab === "recurring") {
       csv += "Student,Admission No,Class,Absences,Rate,Guardian Phone\n";
@@ -123,16 +150,70 @@ export function ReportsManager({
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={exportCsv}
-          className="h-8 text-xs gap-1.5 border-slate-200 dark:border-slate-800"
-        >
-          <Download className="size-3.5 text-indigo-600" />
-          <span>Export Report (CSV)</span>
-        </Button>
+        <div className="flex items-center gap-2 print:hidden">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={exportCsv}
+            className="h-8 text-xs gap-1.5 border-slate-200 dark:border-slate-800"
+          >
+            <Download className="size-3.5 text-indigo-600" />
+            <span>Export CSV</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            className="h-8 text-xs gap-1.5 border-slate-200 dark:border-slate-800"
+          >
+            <FileSpreadsheet className="size-3.5 text-emerald-600" />
+            <span>Export PDF</span>
+          </Button>
+        </div>
       </div>
+
+      {/* Date & Class Filters */}
+      <form
+        onSubmit={applyFilters}
+        className="flex flex-wrap items-end gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 print:hidden"
+      >
+        <div className="flex flex-col gap-1">
+          <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">From</label>
+          <input
+            type="date"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            className="h-8 px-2.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-transparent"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">To</label>
+          <input
+            type="date"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            className="h-8 px-2.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-transparent"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">Class</label>
+          <select
+            value={selectedClassId}
+            onChange={(e) => setSelectedClassId(e.target.value)}
+            className="h-8 px-2.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+          >
+            <option value="">All Classes</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button type="submit" size="sm" className="h-8 text-xs">
+          Apply Filters
+        </Button>
+      </form>
 
       {/* Tabs Selector */}
       <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-full sm:w-fit">
@@ -157,6 +238,17 @@ export function ReportsManager({
           }`}
         >
           {locale === "am" ? "የክፍሎች ንጽጽር" : "Grade Comparison"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("students")}
+          className={`flex-1 sm:flex-initial px-3 py-1.5 text-xs rounded-lg font-medium transition-all ${
+            activeTab === "students"
+              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+          }`}
+        >
+          {locale === "am" ? "በተማሪ ሪፖርት" : "Per-Student"}
         </button>
         <button
           type="button"
@@ -476,6 +568,55 @@ export function ReportsManager({
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {/* TAB 2B: PER-STUDENT REPORTS */}
+      {activeTab === "students" && (
+        <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
+          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+            <CardTitle className="text-sm font-semibold">Per-Student Attendance Summary</CardTitle>
+            <CardDescription className="text-xs">
+              Individual student attendance counts and rates for the selected filter range.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-0 overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50 dark:bg-slate-800/50 text-[11px]">
+                  <TableHead>Student</TableHead>
+                  <TableHead>Admission No</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Present</TableHead>
+                  <TableHead>Absent</TableHead>
+                  <TableHead>Late</TableHead>
+                  <TableHead>Leave</TableHead>
+                  <TableHead>Rate</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {studentReports.map((s) => (
+                  <TableRow key={s.studentId} className="text-xs">
+                    <TableCell className="font-medium">{s.studentName}</TableCell>
+                    <TableCell className="font-mono text-[11px]">{s.admissionNo}</TableCell>
+                    <TableCell>{s.className}</TableCell>
+                    <TableCell className="text-emerald-600 font-semibold">{s.present}</TableCell>
+                    <TableCell className="text-rose-600 font-semibold">{s.absent}</TableCell>
+                    <TableCell className="text-amber-600">{s.late}</TableCell>
+                    <TableCell className="text-sky-600">{s.leave}</TableCell>
+                    <TableCell className="font-bold">{s.attendanceRate}%</TableCell>
+                  </TableRow>
+                ))}
+                {studentReports.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center py-8 text-slate-500 text-xs">
+                      No students match the selected filters.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

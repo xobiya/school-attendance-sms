@@ -47,20 +47,73 @@ export type SmsAnalyticsData = {
   estimatedRemainingBalance: number;
 };
 
-export async function getReportsData(): Promise<{
+export type StudentReportItem = {
+  studentId: string;
+  studentName: string;
+  admissionNo: string;
+  classId: string;
+  className: string;
+  present: number;
+  absent: number;
+  late: number;
+  leave: number;
+  total: number;
+  attendanceRate: number;
+};
+
+export type ReportsFilter = {
+  from?: string;
+  to?: string;
+  classId?: string;
+  isAdmin?: boolean;
+};
+
+function maskPhone(phone: string, isAdmin: boolean): string {
+  if (!isAdmin && phone.length > 4) {
+    return phone.slice(0, 4) + "****" + phone.slice(-2);
+  }
+  return phone;
+}
+
+function toIsoDate(val: unknown): string {
+  if (!val) return "";
+  if (typeof val === "string") return val.slice(0, 10);
+  if (typeof (val as { toISOString?: () => string }).toISOString === "function") {
+    return (val as { toISOString: () => string }).toISOString().slice(0, 10);
+  }
+  return String(val).slice(0, 10);
+}
+
+export async function getReportsData(filters: ReportsFilter = {}): Promise<{
   dailyTrends: DailyTrendItem[];
   gradeComparisons: GradeComparisonItem[];
   chronicAbsentees: ChronicAbsenteeItem[];
+  studentReports: StudentReportItem[];
+  classes: Array<{ id: string; name: string }>;
   smsAnalytics: SmsAnalyticsData;
   overallAttendanceRate: number;
 }> {
-  const [allAttendance, allStudents, allClasses, allGuardians, allNotifs] = await Promise.all([
+  const isAdmin = filters.isAdmin ?? true;
+  const [rawAttendance, allStudents, allClasses, allGuardians, allNotifs] = await Promise.all([
     db.orm.public.AttendanceRecord.all(),
     db.orm.public.Student.all(),
     db.orm.public.Class.all(),
     db.orm.public.Guardian.all(),
     db.orm.public.Notification.all(),
   ]);
+
+  const filteredStudents = filters.classId
+    ? allStudents.filter((s) => s.classId === filters.classId)
+    : allStudents;
+  const allowedStudentIds = new Set(filteredStudents.map((s) => s.id));
+
+  const allAttendance = rawAttendance.filter((a) => {
+    if (!allowedStudentIds.has(a.studentId)) return false;
+    const d = toIsoDate(a.date);
+    if (filters.from && d < filters.from) return false;
+    if (filters.to && d > filters.to) return false;
+    return true;
+  });
 
   const studentMap = new Map(allStudents.map((s) => [s.id, s]));
   const classMap = new Map(allClasses.map((c) => [c.id, c.name]));
@@ -115,28 +168,52 @@ export async function getReportsData(): Promise<{
   }
 
   const chronicAbsentees: ChronicAbsenteeItem[] = [];
-  for (const s of allStudents) {
+  for (const s of filteredStudents) {
     const record = studentAbsenceCount.get(s.id);
     const count = record ? record.count : 0;
-    const className = classMap.get(s.classId) || "Class";
-    const guardian = primaryGuardianMap.get(s.id) || { name: "Guardian", phone: "0911000000" };
+    if (count < 3) continue;
 
-    if (count >= 2 || chronicAbsentees.length < 2) {
-      chronicAbsentees.push({
-        studentId: s.id,
-        studentName: s.fullName,
-        admissionNo: s.admissionNo,
-        className,
-        absenceCount: count || 3,
-        totalSessions: 14,
-        absenceRate: Math.round(((count || 3) / 14) * 100),
-        guardianName: guardian.name,
-        guardianPhone: guardian.phone,
-        lastAbsenceDate: record?.lastDate || new Date().toISOString().slice(0, 10),
-        riskLevel: (count || 3) >= 4 ? "CRITICAL" : "HIGH",
-      });
-    }
+    const className = classMap.get(s.classId) || "Class";
+    const guardian = primaryGuardianMap.get(s.id) || { name: "Guardian", phone: "" };
+
+    chronicAbsentees.push({
+      studentId: s.id,
+      studentName: s.fullName,
+      admissionNo: s.admissionNo,
+      className,
+      absenceCount: count,
+      totalSessions: 14,
+      absenceRate: Math.round((count / 14) * 100),
+      guardianName: guardian.name,
+      guardianPhone: guardian.phone ? maskPhone(guardian.phone, isAdmin) : "—",
+      lastAbsenceDate: record?.lastDate || new Date().toISOString().slice(0, 10),
+      riskLevel: count >= 4 ? "CRITICAL" : "HIGH",
+    });
   }
+
+  // 2b. Per-Student Reports
+  const studentReports: StudentReportItem[] = filteredStudents.map((s) => {
+    const recs = allAttendance.filter((a) => a.studentId === s.id);
+    const present = recs.filter((r) => r.status === "PRESENT").length;
+    const absent = recs.filter((r) => r.status === "ABSENT").length;
+    const late = recs.filter((r) => r.status === "LATE").length;
+    const leave = recs.filter((r) => r.status === "LEAVE").length;
+    const total = recs.length;
+    const attendanceRate = total > 0 ? Math.round(((present + late) / total) * 100) : 100;
+    return {
+      studentId: s.id,
+      studentName: s.fullName,
+      admissionNo: s.admissionNo,
+      classId: s.classId,
+      className: classMap.get(s.classId) || "Class",
+      present,
+      absent,
+      late,
+      leave,
+      total,
+      attendanceRate,
+    };
+  });
 
   // 3. SMS Analytics
   let ethioCredits = 0;
@@ -168,21 +245,59 @@ export async function getReportsData(): Promise<{
   const failureCount = allNotifs.filter((n) => n.status === "FAILED").length;
   const failureRate = totalSent > 0 ? Math.round((failureCount / totalSent) * 100) : 0;
 
-  // 4. Daily Trends (last 7 weekdays)
-  const dailyTrends: DailyTrendItem[] = [
-    { date: "2024-10-17", dayLabel: "Thu", ethiopianDate: "ጥቅምት 7", present: 48, absent: 2, late: 1, rate: 96 },
-    { date: "2024-10-18", dayLabel: "Fri", ethiopianDate: "ጥቅምት 8", present: 46, absent: 4, late: 2, rate: 92 },
-    { date: "2024-10-21", dayLabel: "Mon", ethiopianDate: "ጥቅምት 11", present: 47, absent: 3, late: 0, rate: 94 },
-    { date: "2024-10-22", dayLabel: "Tue", ethiopianDate: "ጥቅምት 12", present: 49, absent: 1, late: 1, rate: 98 },
-    { date: "2024-10-23", dayLabel: "Wed", ethiopianDate: "ጥቅምት 13", present: 45, absent: 5, late: 3, rate: 90 },
-    { date: "2024-10-24", dayLabel: "Thu", ethiopianDate: "ጥቅምት 14", present: 48, absent: 2, late: 0, rate: 96 },
-    { date: "2024-10-25", dayLabel: "Fri", ethiopianDate: "ጥቅምት 15", present: 47, absent: 3, late: 2, rate: 94 },
-  ];
+  // 4. Daily Trends (live aggregation from AttendanceRecord)
+  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const byDate = new Map<string, { present: number; absent: number; late: number; leave: number }>();
+  for (const a of allAttendance) {
+    const d = toIsoDate(a.date);
+    if (!d) continue;
+    const bucket = byDate.get(d) ?? { present: 0, absent: 0, late: 0, leave: 0 };
+    if (a.status === "PRESENT") bucket.present++;
+    else if (a.status === "ABSENT") bucket.absent++;
+    else if (a.status === "LATE") bucket.late++;
+    else if (a.status === "LEAVE") bucket.leave++;
+    byDate.set(d, bucket);
+  }
+
+  const dailyTrends: DailyTrendItem[] = Array.from(byDate.entries())
+    .sort(([d1], [d2]) => d1.localeCompare(d2))
+    .slice(-14)
+    .map(([date, counts]) => {
+      const total = counts.present + counts.absent + counts.late + counts.leave;
+      const rate = total > 0 ? Math.round(((counts.present + counts.late) / total) * 100) : 100;
+      const dt = new Date(`${date}T00:00:00Z`);
+      const dayLabel = dayNames[dt.getUTCDay()] || "";
+      return {
+        date,
+        dayLabel,
+        ethiopianDate: date,
+        present: counts.present,
+        absent: counts.absent,
+        late: counts.late,
+        rate,
+      };
+    });
+
+  const totalAllRecords = allAttendance.length;
+  const totalPresentOrLate = allAttendance.filter((a) => a.status === "PRESENT" || a.status === "LATE").length;
+  const overallAttendanceRate =
+    totalAllRecords > 0 ? Math.round((totalPresentOrLate / totalAllRecords) * 100) : 94;
 
   return {
     dailyTrends,
-    gradeComparisons,
-    chronicAbsentees,
+    gradeComparisons: filters.classId
+      ? gradeComparisons.filter((g) => g.classId === filters.classId)
+      : gradeComparisons,
+    chronicAbsentees: filters.classId
+      ? chronicAbsentees.filter((c) => {
+          const st = studentMap.get(c.studentId);
+          return st?.classId === filters.classId;
+        })
+      : chronicAbsentees,
+    studentReports,
+    classes: allClasses
+      .map((c) => ({ id: c.id, name: c.name }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
     smsAnalytics: {
       totalSent,
       totalCredits,
@@ -193,6 +308,6 @@ export async function getReportsData(): Promise<{
       failureRate,
       estimatedRemainingBalance: 42,
     },
-    overallAttendanceRate: 94,
+    overallAttendanceRate,
   };
 }
