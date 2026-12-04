@@ -1,51 +1,37 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   GraduationCap,
   Plus,
   Search,
-  Filter,
   School,
-  CalendarCheck,
-  CalendarDays,
   Edit2,
   Trash2,
-  AlertTriangle,
+  Loader2,
+  Shield,
   CheckCircle2,
   AlertCircle,
-  Loader2,
-  Lock,
-  Mail,
-  User,
-  ExternalLink,
-  Shield,
-  KeyRound,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   createTeacherAction,
   updateTeacherAction,
@@ -67,19 +53,16 @@ export function TeachersManager({
   const router = useRouter();
   const [teachers, setTeachers] = React.useState<TeacherItemWithDetails[]>(initialTeachers);
 
-  // Sync state if server revalidates
   const [prevInitialTeachers, setPrevInitialTeachers] = React.useState(initialTeachers);
   if (initialTeachers !== prevInitialTeachers) {
     setPrevInitialTeachers(initialTeachers);
     setTeachers(initialTeachers);
   }
 
-  // Filtering & Search
   const [search, setSearch] = React.useState("");
   const [classFilter, setClassFilter] = React.useState<string>("ALL");
   const [statusFilter, setStatusFilter] = React.useState<string>("ALL");
 
-  // Create Modal State
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const [createName, setCreateName] = React.useState("");
   const [createEmail, setCreateEmail] = React.useState("");
@@ -87,7 +70,6 @@ export function TeachersManager({
   const [createClassIds, setCreateClassIds] = React.useState<string[]>([]);
   const [isCreating, setIsCreating] = React.useState(false);
 
-  // Edit Modal State
   const [editingTeacher, setEditingTeacher] = React.useState<TeacherItemWithDetails | null>(null);
   const [editName, setEditName] = React.useState("");
   const [editEmail, setEditEmail] = React.useState("");
@@ -95,14 +77,11 @@ export function TeachersManager({
   const [editClassIds, setEditClassIds] = React.useState<string[]>([]);
   const [isUpdating, setIsUpdating] = React.useState(false);
 
-  // Delete Modal State
   const [deletingTeacher, setDeletingTeacher] = React.useState<TeacherItemWithDetails | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
 
-  // Filtered teachers list
   const filteredTeachers = React.useMemo(() => {
     return teachers.filter((t) => {
-      // Search
       if (search.trim()) {
         const q = search.toLowerCase().trim();
         const matchesName = t.name.toLowerCase().includes(q);
@@ -111,7 +90,6 @@ export function TeachersManager({
         if (!matchesName && !matchesEmail && !matchesClass) return false;
       }
 
-      // Class filter
       if (classFilter !== "ALL") {
         if (classFilter === "UNASSIGNED" && t.assignedClasses.length > 0) return false;
         if (classFilter !== "UNASSIGNED" && !t.assignedClasses.some((c) => c.id === classFilter)) {
@@ -119,7 +97,6 @@ export function TeachersManager({
         }
       }
 
-      // Assignment status filter
       if (statusFilter === "ASSIGNED" && t.assignedClasses.length === 0) return false;
       if (statusFilter === "UNASSIGNED" && t.assignedClasses.length > 0) return false;
 
@@ -127,22 +104,14 @@ export function TeachersManager({
     });
   }, [teachers, search, classFilter, statusFilter]);
 
-  // Metric stats
   const stats = React.useMemo(() => {
     const totalTeachers = teachers.length;
     const assignedTeachers = teachers.filter((t) => t.assignedClasses.length > 0).length;
     const unassignedTeachers = totalTeachers - assignedTeachers;
     const totalClassAssignments = teachers.reduce((sum, t) => sum + t.assignedClasses.length, 0);
-
-    return {
-      totalTeachers,
-      assignedTeachers,
-      unassignedTeachers,
-      totalClassAssignments,
-    };
+    return { totalTeachers, assignedTeachers, unassignedTeachers, totalClassAssignments };
   }, [teachers]);
 
-  // Handlers
   async function handleCreateTeacher(e: React.FormEvent) {
     e.preventDefault();
     if (!isAdmin) return;
@@ -161,21 +130,21 @@ export function TeachersManager({
         return;
       }
 
-      toast.success(`Teacher "${createName}" registered successfully`);
+      toast.success(`Teacher "${createName}" registered`);
       setIsCreateOpen(false);
       setCreateName("");
       setCreateEmail("");
       setCreatePassword("teacher@123");
       setCreateClassIds([]);
       router.refresh();
-    } catch (err: any) {
-      toast.error(err.message || "An error occurred");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "An error occurred");
     } finally {
       setIsCreating(false);
     }
   }
 
-  function openEditModal(t: TeacherItemWithDetails) {
+  function openEditSheet(t: TeacherItemWithDetails) {
     setEditingTeacher(t);
     setEditName(t.name);
     setEditEmail(t.email);
@@ -202,11 +171,11 @@ export function TeachersManager({
         return;
       }
 
-      toast.success("Teacher account updated successfully");
+      toast.success("Teacher account updated");
       setEditingTeacher(null);
       router.refresh();
-    } catch (err: any) {
-      toast.error(err.message || "An error occurred");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "An error occurred");
     } finally {
       setIsUpdating(false);
     }
@@ -215,19 +184,19 @@ export function TeachersManager({
   async function handleDeleteTeacher() {
     if (!isAdmin || !deletingTeacher) return;
 
-    // Strict front-end guard: classes assigned
     if (deletingTeacher.assignedClasses.length > 0) {
       toast.error(
-        `Cannot delete "${deletingTeacher.name}": Assigned to ${deletingTeacher.assignedClasses.length} class(es). Unassign them first.`
+        `Cannot delete "${deletingTeacher.name}": Assigned to ${deletingTeacher.assignedClasses.length} class(es).`
       );
+      setDeletingTeacher(null);
       return;
     }
 
-    // Strict front-end guard: marked records
     if (deletingTeacher.markedAttendanceCount > 0) {
       toast.error(
-        `Cannot delete "${deletingTeacher.name}": Has ${deletingTeacher.markedAttendanceCount} marked attendance record(s). Cannot delete historical audit record.`
+        `Cannot delete "${deletingTeacher.name}": Has ${deletingTeacher.markedAttendanceCount} marked attendance record(s).`
       );
+      setDeletingTeacher(null);
       return;
     }
 
@@ -240,17 +209,21 @@ export function TeachersManager({
         return;
       }
 
-      toast.success(`Teacher "${deletingTeacher.name}" deleted successfully`);
+      toast.success(`Teacher "${deletingTeacher.name}" deleted`);
       setDeletingTeacher(null);
       router.refresh();
-    } catch (err: any) {
-      toast.error(err.message || "An error occurred");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "An error occurred");
     } finally {
       setIsDeleting(false);
     }
   }
 
-  function toggleClassSelection(classId: string, currentList: string[], setter: (v: string[]) => void) {
+  function toggleClassSelection(
+    classId: string,
+    currentList: string[],
+    setter: (v: string[]) => void
+  ) {
     if (currentList.includes(classId)) {
       setter(currentList.filter((id) => id !== classId));
     } else {
@@ -258,548 +231,421 @@ export function TeachersManager({
     }
   }
 
-  return (
-    <div className="space-y-6 pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div className="flex items-center gap-2">
-          <GraduationCap className="size-5 text-slate-700 dark:text-slate-300" />
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Teachers
-          </h1>
-          {isAdmin ? (
-            <Badge variant="outline" className="text-xs font-medium text-slate-600 dark:text-slate-400 gap-1 py-0.5 px-2">
-              <Shield className="size-3 text-slate-500" />
-              <span>Admin</span>
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="text-xs font-medium text-slate-600 dark:text-slate-400 gap-1 py-0.5 px-2">
-              <GraduationCap className="size-3 text-slate-500" />
-              <span>Faculty Directory</span>
-            </Badge>
-          )}
+  const columns: DataTableColumn<TeacherItemWithDetails>[] = [
+    {
+      key: "name",
+      header: "Teacher",
+      sortable: true,
+      sortValue: (t) => t.name,
+      cell: (t) => (
+        <div className="space-y-0.5">
+          <p className="font-semibold text-foreground text-sm">{t.name}</p>
+          <p className="text-xs text-muted-foreground">{t.email}</p>
         </div>
-
-        {isAdmin && (
-          <Button
-            id="add-teacher-btn"
-            onClick={() => setIsCreateOpen(true)}
-            size="sm"
-            className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shrink-0"
-          >
-            <Plus className="size-3.5" />
-            <span>Add Teacher</span>
-          </Button>
-        )}
-      </div>
-
-      {/* Metric Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {/* Total Teachers */}
-        <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Faculty Members</p>
-            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-              {stats.totalTeachers}
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Registered accounts</p>
-          </CardContent>
-        </Card>
-
-        {/* Class Assignments */}
-        <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Class Assignments</p>
-            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-              {stats.totalClassAssignments}
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Across all classrooms</p>
-          </CardContent>
-        </Card>
-
-        {/* Assigned Teachers */}
-        <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Active Instructors</p>
-            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-              {stats.assignedTeachers}
-            </h3>
-            <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">Covering rosters</p>
-          </CardContent>
-        </Card>
-
-        {/* Unassigned */}
-        <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Unassigned</p>
-            <h3
-              className={`text-2xl font-bold mt-1 ${
-                stats.unassignedTeachers > 0
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-emerald-600 dark:text-emerald-400"
-              }`}
-            >
-              {stats.unassignedTeachers}
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {stats.unassignedTeachers === 0 ? "All faculty assigned" : "Awaiting assignment"}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Action Bar: Search, Filters */}
-      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
-            <Input
-              id="teacher-search-input"
-              placeholder="Search faculty by name or email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-8 rounded-lg text-xs"
-            />
-          </div>
-
-          {/* Class Filter */}
-          <select
-            id="teacher-class-filter"
-            value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 outline-none"
-          >
-            <option value="ALL">All Classrooms</option>
-            <option value="UNASSIGNED">Unassigned Only</option>
-            {availableClasses.map((c) => (
-              <option key={c.id} value={c.id}>
+      ),
+    },
+    {
+      key: "classes",
+      header: "Assigned Classes",
+      sortable: true,
+      sortValue: (t) => t.assignedClasses.length,
+      cell: (t) =>
+        t.assignedClasses.length === 0 ? (
+          <Badge variant="outline" className="text-xs bg-status-leave-bg text-status-leave border-status-leave-border">
+            Unassigned
+          </Badge>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {t.assignedClasses.map((c) => (
+              <Badge key={c.id} variant="secondary" className="text-xs">
                 {c.name}
-              </option>
+              </Badge>
             ))}
-          </select>
-
-          {/* Status Filter */}
-          <select
-            id="teacher-status-filter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 outline-none"
-          >
-            <option value="ALL">All Status</option>
-            <option value="ASSIGNED">Has Classes</option>
-            <option value="UNASSIGNED">No Classes</option>
-          </select>
-        </div>
-
-        <p className="text-xs text-slate-500 self-end sm:self-auto font-medium">
-          Showing <span className="font-bold text-slate-900 dark:text-white">{filteredTeachers.length}</span> of {teachers.length}
-        </p>
-      </div>
-
-      {/* Teachers Table */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-slate-50 dark:bg-slate-900/60">
-              <TableRow className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium">
-                <TableHead className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Instructor Name</TableHead>
-                <TableHead className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Email Address</TableHead>
-                <TableHead className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Assigned Classes</TableHead>
-                <TableHead className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Attendance Audit</TableHead>
-                <TableHead className="py-2.5 px-4 text-right font-semibold text-slate-700 dark:text-slate-300">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredTeachers.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="h-32 text-center text-slate-500">
-                    <div className="flex flex-col items-center justify-center gap-1.5">
-                      <GraduationCap className="size-6 text-slate-400" />
-                      <p className="font-medium text-sm text-slate-800 dark:text-slate-200">No teachers found</p>
-                      <p className="text-xs text-slate-400">
-                        {search || classFilter !== "ALL" || statusFilter !== "ALL"
-                          ? "Try clearing your search or filters."
-                          : "Create your first teacher account to begin assigning classes."}
-                      </p>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filteredTeachers.map((t) => (
-                  <TableRow key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                    {/* Name */}
-                    <TableCell className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm">{t.name}</span>
-                      </div>
-                    </TableCell>
-
-                    {/* Email */}
-                    <TableCell className="py-2.5 px-4 text-slate-600 dark:text-slate-300 font-mono text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <Mail className="size-3 text-slate-400 shrink-0" />
-                        <span>{t.email}</span>
-                      </div>
-                    </TableCell>
-
-                    {/* Assigned Classes */}
-                    <TableCell className="py-2.5 px-4">
-                      {t.assignedClasses.length > 0 ? (
-                        <div className="flex flex-wrap gap-1 max-w-sm">
-                          {t.assignedClasses.map((cls) => (
-                            <Link key={cls.id} href={`/attendance?classId=${cls.id}`}>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-400 transition-colors">
-                                <School className="size-3 text-slate-500" />
-                                <span>{cls.name}</span>
-                              </span>
-                            </Link>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
-                          <AlertTriangle className="size-3" />
-                          <span>No classes</span>
-                        </span>
-                      )}
-                    </TableCell>
-
-                    {/* Attendance Records Marked */}
-                    <TableCell className="py-2.5 px-4">
-                      <span className="text-xs text-slate-600 dark:text-slate-400">
-                        {t.markedAttendanceCount} session{t.markedAttendanceCount === 1 ? "" : "s"}
-                      </span>
-                    </TableCell>
-
-                    {/* Actions */}
-                    <TableCell className="text-right py-2.5 px-4">
-                      <div className="flex items-center justify-end gap-1">
-                        {/* Direct Roster link if assigned */}
-                        {t.assignedClasses.length > 0 && (
-                          <Link href={`/attendance?classId=${t.assignedClasses[0]!.id}`}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2 text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white font-medium"
-                              title={`View Roster for ${t.assignedClasses[0]!.name}`}
-                            >
-                              <CalendarCheck className="size-3.5 mr-1 text-emerald-600" />
-                              <span>Roster</span>
-                            </Button>
-                          </Link>
-                        )}
-
-                        {/* Admin Edit */}
-                        {isAdmin && (
-                          <Button
-                            id={`edit-teacher-btn-${t.id}`}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditModal(t)}
-                            className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:hover:text-white rounded"
-                            title="Edit Teacher & Classes"
-                          >
-                            <Edit2 className="size-3.5" />
-                          </Button>
-                        )}
-
-                        {/* Admin Delete */}
-                        {isAdmin && (
-                          <Button
-                            id={`delete-teacher-btn-${t.id}`}
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setDeletingTeacher(t)}
-                            className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded"
-                            title="Delete Teacher Account"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      {/* CREATE TEACHER DIALOG */}
-      {isCreateOpen && (
-        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <DialogContent className="sm:max-w-md rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-                <GraduationCap className="size-5 text-purple-600" />
-                <span>Register Faculty Member</span>
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                Create a teacher credentials login and assign initial classroom rosters.
-              </DialogDescription>
-            </DialogHeader>
-
-            <form onSubmit={handleCreateTeacher} className="space-y-4 py-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="create-teacher-name" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Full Name
-                </Label>
-                <Input
-                  id="create-teacher-name"
-                  value={createName}
-                  onChange={(e) => setCreateName(e.target.value)}
-                  placeholder="e.g. Samuel Bekele"
-                  className="h-10 rounded-xl font-semibold"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="create-teacher-email" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Email Address (Login)
-                </Label>
-                <Input
-                  id="create-teacher-email"
-                  type="email"
-                  value={createEmail}
-                  onChange={(e) => setCreateEmail(e.target.value)}
-                  placeholder="teacher@school.edu.et"
-                  className="h-10 rounded-xl font-mono text-sm"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="create-teacher-password" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Initial Password
-                </Label>
-                <Input
-                  id="create-teacher-password"
-                  type="password"
-                  value={createPassword}
-                  onChange={(e) => setCreatePassword(e.target.value)}
-                  className="h-10 rounded-xl font-mono text-sm"
-                  required
-                />
-              </div>
-
-              {/* Class Assignment Multi-select */}
-              <div className="space-y-2 pt-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Assign Classroom Rosters ({createClassIds.length} selected)
-                </Label>
-                <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-800 p-1">
-                  {availableClasses.map((c) => {
-                    const isChecked = createClassIds.includes(c.id);
-                    return (
-                      <label
-                        key={c.id}
-                        className="flex items-center justify-between p-2 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-lg cursor-pointer text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => toggleClassSelection(c.id, createClassIds, setCreateClassIds)}
-                            className="rounded border-slate-300 text-purple-600 focus:ring-purple-500"
-                          />
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{c.name}</span>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <DialogFooter className="pt-4">
+          </div>
+        ),
+    },
+    {
+      key: "records",
+      header: "Records Marked",
+      sortable: true,
+      sortValue: (t) => t.markedAttendanceCount,
+      cell: (t) => (
+        <span className="font-mono text-xs text-muted-foreground">
+          {t.markedAttendanceCount}
+        </span>
+      ),
+    },
+    ...(isAdmin
+      ? [
+          {
+            key: "actions",
+            header: "Actions",
+            headerClassName: "text-right",
+            cellClassName: "text-right",
+            cell: (t: TeacherItemWithDetails) => (
+              <div className="inline-flex items-center justify-end gap-1">
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={() => setIsCreateOpen(false)}
-                  className="rounded-xl text-xs"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => openEditSheet(t)}
+                  aria-label={`Edit ${t.name}`}
                 >
-                  Cancel
+                  <Edit2 className="size-4" />
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={isCreating}
-                  className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-semibold"
-                >
-                  {isCreating ? <Loader2 className="size-4 animate-spin mr-1.5" /> : null}
-                  Register Teacher
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {/* EDIT TEACHER DIALOG */}
-      {editingTeacher && (
-        <Dialog open={!!editingTeacher} onOpenChange={(open) => !open && setEditingTeacher(null)}>
-          <DialogContent className="sm:max-w-md rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-                <Edit2 className="size-5 text-purple-600" />
-                <span>Edit Faculty: {editingTeacher.name}</span>
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                Update account details, reset password, or adjust class assignments.
-              </DialogDescription>
-            </DialogHeader>
-
-            <form onSubmit={handleUpdateTeacher} className="space-y-4 py-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-teacher-name" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Full Name
-                </Label>
-                <Input
-                  id="edit-teacher-name"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="h-10 rounded-xl font-semibold"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-teacher-email" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Email Address
-                </Label>
-                <Input
-                  id="edit-teacher-email"
-                  type="email"
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  className="h-10 rounded-xl font-mono text-sm"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-teacher-password" className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Change Password (leave empty to keep current)
-                </Label>
-                <Input
-                  id="edit-teacher-password"
-                  type="password"
-                  value={editPassword}
-                  onChange={(e) => setEditPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="h-10 rounded-xl font-mono text-sm"
-                />
-              </div>
-
-              {/* Class Assignment Multi-select */}
-              <div className="space-y-2 pt-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Assigned Classes ({editClassIds.length} assigned)
-                </Label>
-                <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-800 p-1">
-                  {availableClasses.map((c) => {
-                    const isChecked = editClassIds.includes(c.id);
-                    return (
-                      <label
-                        key={c.id}
-                        className="flex items-center justify-between p-2 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-lg cursor-pointer text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => toggleClassSelection(c.id, editClassIds, setEditClassIds)}
-                            className="rounded border-slate-300 text-purple-600 focus:ring-purple-500"
-                          />
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{c.name}</span>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <DialogFooter className="pt-4">
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={() => setEditingTeacher(null)}
-                  className="rounded-xl text-xs"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setDeletingTeacher(t)}
+                  aria-label={`Delete ${t.name}`}
+                  className="text-destructive hover:bg-destructive/10"
                 >
-                  Cancel
+                  <Trash2 className="size-4" />
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={isUpdating}
-                  className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-semibold"
-                >
-                  {isUpdating ? <Loader2 className="size-4 animate-spin mr-1.5" /> : null}
-                  Save Changes
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {/* DELETE TEACHER CONFIRMATION DIALOG */}
-      {deletingTeacher && (
-        <Dialog open={!!deletingTeacher} onOpenChange={(open) => !open && setDeletingTeacher(null)}>
-          <DialogContent className="sm:max-w-md rounded-2xl">
-            <DialogHeader>
-              <div className="flex items-center gap-2 text-rose-600 mb-1">
-                <div className="p-2 bg-rose-500/10 rounded-xl">
-                  <AlertTriangle className="size-5" />
-                </div>
-                <DialogTitle className="text-lg font-bold">
-                  Delete Faculty Account
-                </DialogTitle>
               </div>
-              <DialogDescription className="text-sm pt-2 leading-relaxed">
-                Are you certain you want to permanently delete teacher <strong>&quot;{deletingTeacher.name}&quot;</strong>?
-              </DialogDescription>
-            </DialogHeader>
+            ),
+          },
+        ]
+      : []),
+  ];
 
-            {deletingTeacher.assignedClasses.length > 0 ? (
-              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-800 dark:text-rose-300">
-                <strong>Deletion Blocked:</strong> Teacher is actively assigned to {deletingTeacher.assignedClasses.length} class(es). Unassign all classes first.
+  return (
+    <div className="space-y-5 pb-12">
+      <PageHeader
+        title="Teachers & Staff"
+        description="Manage homeroom teacher accounts and class assignments."
+        badge={
+          <Badge variant="outline" className="gap-1 text-xs">
+            <Shield className="size-3" />
+            {isAdmin ? "Admin" : "Read-only"}
+          </Badge>
+        }
+        actions={
+          isAdmin && (
+            <Button
+              onClick={() => setIsCreateOpen(true)}
+              className="min-h-11 sm:min-h-9 gap-1.5 text-xs font-semibold"
+            >
+              <Plus className="size-4" />
+              <span>Add Teacher</span>
+            </Button>
+          )
+        }
+      />
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatCard
+          label="Total Teachers"
+          value={stats.totalTeachers}
+          icon={<GraduationCap className="size-4" />}
+        />
+        <StatCard
+          label="Assigned"
+          value={stats.assignedTeachers}
+          icon={<CheckCircle2 className="size-4" />}
+          tone="present"
+        />
+        <StatCard
+          label="Unassigned"
+          value={stats.unassignedTeachers}
+          icon={<AlertCircle className="size-4" />}
+          tone={stats.unassignedTeachers > 0 ? "leave" : "neutral"}
+        />
+        <StatCard
+          label="Class Links"
+          value={stats.totalClassAssignments}
+          icon={<School className="size-4" />}
+          tone="info"
+        />
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-3.5 flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder="Search teacher name, email, or class..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 min-h-11 sm:min-h-9 text-sm"
+          />
+        </div>
+
+        <select
+          aria-label="Filter by class"
+          value={classFilter}
+          onChange={(e) => setClassFilter(e.target.value)}
+          className="min-h-11 sm:min-h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="ALL">All Classes</option>
+          <option value="UNASSIGNED">Unassigned Only</option>
+          {availableClasses.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="min-h-11 sm:min-h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="ALL">All Teachers</option>
+          <option value="ASSIGNED">Assigned</option>
+          <option value="UNASSIGNED">Unassigned</option>
+        </select>
+      </div>
+
+      <DataTable
+        data={filteredTeachers}
+        columns={columns}
+        getRowKey={(t) => t.id}
+        initialSortKey="name"
+        emptyState={
+          <EmptyState
+            icon={<GraduationCap className="size-5" />}
+            title="No teachers found"
+            description="Adjust your filters or add a new teacher account."
+          />
+        }
+        renderMobileCard={(t) => (
+          <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-base font-semibold text-foreground truncate">{t.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{t.email}</p>
               </div>
-            ) : deletingTeacher.markedAttendanceCount > 0 ? (
-              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-800 dark:text-rose-300">
-                <strong>Audit Lock:</strong> This teacher has {deletingTeacher.markedAttendanceCount} marked attendance records on file. Deleting is prevented to preserve historical school audit integrity.
+              <span className="text-xs font-mono text-muted-foreground shrink-0">
+                {t.markedAttendanceCount} marks
+              </span>
+            </div>
+
+            {t.assignedClasses.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {t.assignedClasses.map((c) => (
+                  <Badge key={c.id} variant="secondary" className="text-xs">
+                    {c.name}
+                  </Badge>
+                ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-500">
-                This account has 0 class assignments and 0 historical attendance records, and can be removed safely.
-              </p>
+              <Badge variant="outline" className="text-xs bg-status-leave-bg text-status-leave border-status-leave-border">
+                Unassigned
+              </Badge>
             )}
 
-            <DialogFooter className="pt-4">
+            {isAdmin && (
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => openEditSheet(t)}
+                  className="min-h-11 gap-1.5 text-xs flex-1"
+                >
+                  <Edit2 className="size-4" />
+                  <span>Edit</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeletingTeacher(t)}
+                  aria-label={`Delete ${t.name}`}
+                  className="min-h-11 px-3 text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      />
+
+      {/* Create Teacher Sheet */}
+      <Sheet open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+          <SheetHeader className="border-b border-border">
+            <SheetTitle>Add Teacher</SheetTitle>
+            <SheetDescription>Create a teacher account and assign classes.</SheetDescription>
+          </SheetHeader>
+
+          <form onSubmit={handleCreateTeacher} className="space-y-4 p-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="teacher-name">Full Name</Label>
+              <Input
+                id="teacher-name"
+                value={createName}
+                onChange={(e) => setCreateName(e.target.value)}
+                className="min-h-11"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="teacher-email">Email</Label>
+              <Input
+                id="teacher-email"
+                type="email"
+                value={createEmail}
+                onChange={(e) => setCreateEmail(e.target.value)}
+                className="min-h-11"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="teacher-password">Initial Password</Label>
+              <Input
+                id="teacher-password"
+                type="text"
+                value={createPassword}
+                onChange={(e) => setCreatePassword(e.target.value)}
+                className="min-h-11"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Assign Classes</Label>
+              <div className="max-h-48 overflow-y-auto rounded-lg border border-border divide-y divide-border">
+                {availableClasses.map((c) => (
+                  <label
+                    key={c.id}
+                    className="flex items-center gap-3 p-3 text-sm hover:bg-muted/40 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={createClassIds.includes(c.id)}
+                      onChange={() =>
+                        toggleClassSelection(c.id, createClassIds, setCreateClassIds)
+                      }
+                    />
+                    <span>{c.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <SheetFooter className="px-0 pt-2">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setDeletingTeacher(null)}
-                className="rounded-xl text-xs"
+                onClick={() => setIsCreateOpen(false)}
+                className="min-h-11"
               >
                 Cancel
               </Button>
+              <Button type="submit" disabled={isCreating} className="min-h-11 gap-2">
+                {isCreating && <Loader2 className="size-4 animate-spin" />}
+                <span>Create Teacher</span>
+              </Button>
+            </SheetFooter>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Edit Teacher Sheet */}
+      <Sheet
+        open={editingTeacher !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingTeacher(null);
+        }}
+      >
+        <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+          <SheetHeader className="border-b border-border">
+            <SheetTitle>Edit Teacher</SheetTitle>
+            <SheetDescription>Update account details and class assignments.</SheetDescription>
+          </SheetHeader>
+
+          <form onSubmit={handleUpdateTeacher} className="space-y-4 p-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-teacher-name">Full Name</Label>
+              <Input
+                id="edit-teacher-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="min-h-11"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-teacher-email">Email</Label>
+              <Input
+                id="edit-teacher-email"
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                className="min-h-11"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-teacher-password">New Password (optional)</Label>
+              <Input
+                id="edit-teacher-password"
+                type="password"
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
+                placeholder="Leave blank to keep current"
+                className="min-h-11"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Assigned Classes</Label>
+              <div className="max-h-48 overflow-y-auto rounded-lg border border-border divide-y divide-border">
+                {availableClasses.map((c) => (
+                  <label
+                    key={c.id}
+                    className="flex items-center gap-3 p-3 text-sm hover:bg-muted/40 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={editClassIds.includes(c.id)}
+                      onChange={() =>
+                        toggleClassSelection(c.id, editClassIds, setEditClassIds)
+                      }
+                    />
+                    <span>{c.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <SheetFooter className="px-0 pt-2">
               <Button
                 type="button"
-                variant="destructive"
-                disabled={
-                  isDeleting ||
-                  deletingTeacher.assignedClasses.length > 0 ||
-                  deletingTeacher.markedAttendanceCount > 0
-                }
-                onClick={handleDeleteTeacher}
-                className="rounded-xl text-xs font-semibold"
+                variant="outline"
+                onClick={() => setEditingTeacher(null)}
+                className="min-h-11"
               >
-                {isDeleting ? <Loader2 className="size-4 animate-spin mr-1.5" /> : null}
-                Delete Account
+                Cancel
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+              <Button type="submit" disabled={isUpdating} className="min-h-11 gap-2">
+                {isUpdating && <Loader2 className="size-4 animate-spin" />}
+                <span>Save Changes</span>
+              </Button>
+            </SheetFooter>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      <ConfirmDialog
+        open={deletingTeacher !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingTeacher(null);
+        }}
+        variant="destructive"
+        title={`Delete ${deletingTeacher?.name ?? ""}?`}
+        description="This permanently removes the teacher account. Teachers with assigned classes or attendance history cannot be deleted."
+        confirmLabel="Delete Teacher"
+        loading={isDeleting}
+        onConfirm={handleDeleteTeacher}
+      />
     </div>
   );
 }

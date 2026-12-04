@@ -1,23 +1,8 @@
 "use client";
 
 import * as React from "react";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import { StudentForm, type StudentItem } from "@/components/student-form";
-import { BulkImportModal } from "@/components/bulk-import-modal";
-import { toggleStudentActive } from "@/actions/student.actions";
-import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   Search,
   UserPlus,
@@ -25,11 +10,8 @@ import {
   UserCheck,
   UserX,
   Edit2,
-  Filter,
   CheckCircle2,
   XCircle,
-  Phone,
-  School,
   Lock,
   Copy,
   Check,
@@ -37,6 +19,17 @@ import {
   Smartphone,
   FileSpreadsheet,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { StudentForm, type StudentItem } from "@/components/student-form";
+import { BulkImportModal } from "@/components/bulk-import-modal";
+import { toggleStudentActive } from "@/actions/student.actions";
 
 interface StudentsManagerProps {
   initialStudents: StudentItem[];
@@ -57,33 +50,29 @@ export function StudentsManager({
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = React.useState(false);
   const [editingStudent, setEditingStudent] = React.useState<StudentItem | null>(null);
-  const [isTogglingId, setIsTogglingId] = React.useState<string | null>(null);
+  const [confirmToggleStudent, setConfirmToggleStudent] = React.useState<StudentItem | null>(null);
+  const [isToggling, setIsToggling] = React.useState(false);
   const [copiedPhoneId, setCopiedPhoneId] = React.useState<string | null>(null);
 
-  // Sync state if props change from server revalidation
   const [prevInitialStudents, setPrevInitialStudents] = React.useState(initialStudents);
   if (initialStudents !== prevInitialStudents) {
     setPrevInitialStudents(initialStudents);
     setStudents(initialStudents);
   }
 
-  // Filter students based on search, class, and active status
   const filteredStudents = React.useMemo(() => {
     return students.filter((s) => {
-      // Status filter
       if (!showInactive && !s.active) return false;
-
-      // Class filter
       if (selectedClassId !== "ALL" && s.classId !== selectedClassId) return false;
 
-      // Search filter
       if (search.trim()) {
         const q = search.toLowerCase().trim();
-        const matchesName = s.fullName.toLowerCase().includes(q);
-        const matchesAdm = s.admissionNo.toLowerCase().includes(q);
-        const matchesGuardian = s.guardianName.toLowerCase().includes(q);
-        const matchesPhone = s.guardianPhone.toLowerCase().includes(q);
-        return matchesName || matchesAdm || matchesGuardian || matchesPhone;
+        return (
+          s.fullName.toLowerCase().includes(q) ||
+          s.admissionNo.toLowerCase().includes(q) ||
+          s.guardianName.toLowerCase().includes(q) ||
+          s.guardianPhone.toLowerCase().includes(q)
+        );
       }
 
       return true;
@@ -98,31 +87,32 @@ export function StudentsManager({
     return { total, active, inactive, activeRate };
   }, [students]);
 
-  async function handleToggleActive(student: StudentItem) {
-    if (!isAdmin) return;
+  async function handleConfirmToggleActive() {
+    if (!isAdmin || !confirmToggleStudent) return;
+    const target = confirmToggleStudent;
     try {
-      setIsTogglingId(student.id);
-      const newActive = !student.active;
-      const res = await toggleStudentActive(student.id, newActive);
+      setIsToggling(true);
+      const newActive = !target.active;
+      const res = await toggleStudentActive(target.id, newActive);
 
       if (!res.ok) {
         toast.error(res.error || "Failed to update status");
         return;
       }
 
-      // Optimistic update
       setStudents((prev) =>
-        prev.map((s) => (s.id === student.id ? { ...s, active: newActive } : s))
+        prev.map((s) => (s.id === target.id ? { ...s, active: newActive } : s))
       );
 
       toast.success(
-        `Student ${student.fullName} ${newActive ? "reactivated" : "deactivated"}`
+        `Student ${target.fullName} ${newActive ? "reactivated" : "deactivated"}`
       );
+      setConfirmToggleStudent(null);
       router.refresh();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to change status");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to change status");
     } finally {
-      setIsTogglingId(null);
+      setIsToggling(false);
     }
   }
 
@@ -137,126 +127,215 @@ export function StudentsManager({
   }
 
   function copyPhone(phone: string, id: string) {
-    if (phone.includes("*")) return;
+    if (!isAdmin || phone.includes("*")) return;
     navigator.clipboard.writeText(phone);
     setCopiedPhoneId(id);
     toast.info(`Copied phone number ${phone}`);
     setTimeout(() => setCopiedPhoneId(null), 2000);
   }
 
+  const columns: DataTableColumn<StudentItem>[] = [
+    {
+      key: "admissionNo",
+      header: "Adm No",
+      sortable: true,
+      sortValue: (s) => s.admissionNo,
+      cell: (s) => (
+        <span className="font-mono text-xs text-muted-foreground">{s.admissionNo}</span>
+      ),
+    },
+    {
+      key: "fullName",
+      header: "Student Name",
+      sortable: true,
+      sortValue: (s) => s.fullName,
+      cell: (s) => (
+        <span className="font-medium text-foreground text-sm">{s.fullName}</span>
+      ),
+    },
+    {
+      key: "className",
+      header: "Class",
+      sortable: true,
+      sortValue: (s) => s.className,
+      cell: (s) => (
+        <Badge variant="secondary" className="text-xs font-medium">
+          {s.className}
+        </Badge>
+      ),
+    },
+    {
+      key: "guardian",
+      header: "Primary Guardian",
+      sortable: true,
+      sortValue: (s) => s.guardianName,
+      cell: (s) => (
+        <div className="space-y-0.5">
+          <p className="text-xs font-medium text-foreground">{s.guardianName}</p>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
+            <Smartphone className="size-3 shrink-0" />
+            <span>{s.guardianPhone}</span>
+            {!isAdmin && <span className="text-[10px] font-sans">(masked)</span>}
+            {isAdmin && !s.guardianPhone.includes("*") && (
+              <button
+                type="button"
+                onClick={() => copyPhone(s.guardianPhone, s.id)}
+                className="text-muted-foreground hover:text-foreground p-0.5 rounded"
+                aria-label={`Copy phone for ${s.guardianName}`}
+              >
+                {copiedPhoneId === s.id ? (
+                  <Check className="size-3 text-status-present" />
+                ) : (
+                  <Copy className="size-3" />
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "active",
+      header: "Status",
+      sortable: true,
+      sortValue: (s) => (s.active ? 1 : 0),
+      cell: (s) =>
+        s.active ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-status-present">
+            <CheckCircle2 className="size-3.5" />
+            Active
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <XCircle className="size-3.5" />
+            Inactive
+          </span>
+        ),
+    },
+    ...(isAdmin
+      ? [
+          {
+            key: "actions",
+            header: "Actions",
+            headerClassName: "text-right",
+            cellClassName: "text-right",
+            cell: (s: StudentItem) => (
+              <div className="inline-flex items-center justify-end gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => handleEdit(s)}
+                  aria-label={`Edit ${s.fullName}`}
+                >
+                  <Edit2 className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setConfirmToggleStudent(s)}
+                  aria-label={s.active ? `Deactivate ${s.fullName}` : `Reactivate ${s.fullName}`}
+                  className={
+                    s.active
+                      ? "text-muted-foreground hover:text-status-leave"
+                      : "text-status-present hover:text-status-present"
+                  }
+                >
+                  {s.active ? <UserX className="size-4" /> : <UserCheck className="size-4" />}
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="space-y-6 pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div className="flex items-center gap-2">
-          <Users className="size-5 text-slate-700 dark:text-slate-300" />
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Students
-          </h1>
-          {isAdmin ? (
-            <Badge variant="outline" className="text-xs font-medium text-slate-600 dark:text-slate-400 gap-1 py-0.5 px-2">
-              <ShieldCheck className="size-3 text-slate-500" />
-              <span>Admin</span>
+    <div className="space-y-5 pb-12">
+      <PageHeader
+        title="Students"
+        description="Search enrolled students, filter by class, and manage guardian contacts."
+        badge={
+          isAdmin ? (
+            <Badge variant="outline" className="gap-1 text-xs">
+              <ShieldCheck className="size-3" />
+              Admin
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-xs font-medium text-slate-600 dark:text-slate-400 gap-1 py-0.5 px-2">
-              <Lock className="size-3 text-slate-500" />
-              <span>Teacher (Masked)</span>
+            <Badge variant="outline" className="gap-1 text-xs">
+              <Lock className="size-3" />
+              Teacher (Phones Masked)
             </Badge>
-          )}
-        </div>
+          )
+        }
+        actions={
+          isAdmin && (
+            <>
+              <Button
+                onClick={() => setIsBulkImportOpen(true)}
+                variant="outline"
+                className="min-h-11 sm:min-h-9 gap-1.5 text-xs"
+              >
+                <FileSpreadsheet className="size-4 text-status-present" />
+                <span>Import CSV</span>
+              </Button>
+              <Button
+                onClick={handleCreate}
+                className="min-h-11 sm:min-h-9 gap-1.5 text-xs font-semibold"
+              >
+                <UserPlus className="size-4" />
+                <span>Add Student</span>
+              </Button>
+            </>
+          )
+        }
+      />
 
-        {isAdmin && (
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={() => setIsBulkImportOpen(true)}
-              variant="outline"
-              size="sm"
-              className="h-8 px-3 rounded-lg border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium text-xs gap-1.5 shrink-0"
-            >
-              <FileSpreadsheet className="size-3.5 text-emerald-600" />
-              <span>Import CSV</span>
-            </Button>
-            <Button
-              onClick={handleCreate}
-              size="sm"
-              className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shrink-0"
-            >
-              <UserPlus className="size-3.5" />
-              <span>Add Student</span>
-            </Button>
-          </div>
-        )}
-      </div>
-
-      {/* Metrics Row */}
+      {/* Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {/* Total Enrolled */}
-        <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-              Total Enrolled
-            </p>
-            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
-              {stats.total}
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Across {classes.length} classrooms</p>
-          </CardContent>
-        </Card>
-
-        {/* Active Students */}
-        <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-              Active Enrolled
-            </p>
-            <h3 className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-              {stats.active}
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {stats.activeRate}% active rate
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Inactive */}
-        <Card className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-              Inactive / Suspended
-            </p>
-            <h3 className="text-2xl font-bold text-slate-600 dark:text-slate-400 mt-1">
-              {stats.inactive}
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Excluded from roll call</p>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Total Enrolled"
+          value={stats.total}
+          helper={`Across ${classes.length} classrooms`}
+          icon={<Users className="size-4" />}
+        />
+        <StatCard
+          label="Active Students"
+          value={stats.active}
+          helper={`${stats.activeRate}% active rate`}
+          icon={<CheckCircle2 className="size-4" />}
+          tone="present"
+        />
+        <StatCard
+          label="Inactive"
+          value={stats.inactive}
+          helper="Excluded from roll call"
+          icon={<XCircle className="size-4" />}
+        />
       </div>
 
-      {/* Action Bar: Search, Class Filter, Inactive Toggle */}
-      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          {/* Search Input */}
+      {/* Filters */}
+      <div className="rounded-xl border border-border bg-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-1 flex-col sm:flex-row sm:items-center gap-2.5">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
-              type="text"
-              placeholder="Search by student, adm no, or guardian..."
+              type="search"
+              placeholder="Search student, admission no, or guardian..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-8 rounded-lg text-xs"
+              className="pl-9 min-h-11 sm:min-h-9 text-sm"
             />
           </div>
 
-          {/* Class Filter */}
           <select
+            aria-label="Filter by class"
             value={selectedClassId}
             onChange={(e) => setSelectedClassId(e.target.value)}
-            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200 outline-none"
+            className="min-h-11 sm:min-h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <option value="ALL">
-              All Classrooms ({classes.length})
-            </option>
+            <option value="ALL">All Classrooms ({classes.length})</option>
             {classes.map((cls) => (
               <option key={cls.id} value={cls.id}>
                 {cls.name}
@@ -264,187 +343,104 @@ export function StudentsManager({
             ))}
           </select>
 
-          {/* Inactive Checkbox Toggle */}
-          <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none px-2 py-1 rounded hover:bg-slate-50 dark:hover:bg-slate-800/50">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer min-h-11 sm:min-h-9 px-2">
             <input
               type="checkbox"
               checked={showInactive}
               onChange={(e) => setShowInactive(e.target.checked)}
-              className="rounded border-slate-300 text-blue-600"
+              className="rounded border-input"
             />
             <span>Include Inactive</span>
           </label>
         </div>
 
-        <p className="text-xs text-slate-500 self-end sm:self-auto font-medium">
-          Showing <span className="font-bold text-slate-900 dark:text-white">{filteredStudents.length}</span> of {students.length}
+        <p className="text-xs text-muted-foreground font-medium">
+          Showing <strong className="text-foreground">{filteredStudents.length}</strong> of{" "}
+          {students.length}
         </p>
       </div>
 
-      {/* Students Table */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-slate-50 dark:bg-slate-900/60">
-              <TableRow className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium">
-                <TableHead className="w-28 py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Adm No</TableHead>
-                <TableHead className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Student Name</TableHead>
-                <TableHead className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Classroom</TableHead>
-                <TableHead className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Primary Guardian</TableHead>
-                <TableHead className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Status</TableHead>
-                {isAdmin && <TableHead className="text-right py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-300">Actions</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredStudents.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={isAdmin ? 6 : 5}
-                    className="h-32 text-center text-slate-500 dark:text-slate-400"
-                  >
-                    <div className="flex flex-col items-center justify-center gap-1.5">
-                      <Users className="size-6 text-slate-400" />
-                      <p className="text-sm font-medium text-slate-800 dark:text-slate-200">No students match current search or class filter</p>
-                      {isAdmin && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={handleCreate}
-                          className="mt-1 h-7 text-xs"
-                        >
-                          Register student
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+      {/* Responsive Table / Mobile Cards */}
+      <DataTable
+        data={filteredStudents}
+        columns={columns}
+        getRowKey={(s) => s.id}
+        initialSortKey="fullName"
+        emptyState={
+          <EmptyState
+            icon={<Users className="size-5" />}
+            title="No students match your filter"
+            description="Try clearing the search query or selecting all classrooms."
+            action={
+              isAdmin && (
+                <Button onClick={handleCreate} variant="outline" className="min-h-11 sm:min-h-9">
+                  Register Student
+                </Button>
+              )
+            }
+          />
+        }
+        renderMobileCard={(s) => (
+          <div
+            className={`rounded-xl border border-border bg-card p-4 space-y-3 ${
+              !s.active ? "opacity-65" : ""
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-base font-semibold text-foreground truncate">{s.fullName}</p>
+                <p className="text-xs font-mono text-muted-foreground">
+                  {s.admissionNo} • {s.className}
+                </p>
+              </div>
+              {s.active ? (
+                <Badge
+                  variant="outline"
+                  className="bg-status-present-bg text-status-present border-status-present-border text-xs shrink-0"
+                >
+                  Active
+                </Badge>
               ) : (
-                filteredStudents.map((student) => {
-                  const isToggling = isTogglingId === student.id;
-
-                  return (
-                    <TableRow
-                      key={student.id}
-                      className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors ${
-                        !student.active ? "opacity-60 bg-slate-50/40 dark:bg-slate-900/40" : ""
-                      }`}
-                    >
-                      {/* Admission Number */}
-                      <TableCell className="py-2.5 px-4 font-mono text-xs text-slate-600 dark:text-slate-400">
-                        {student.admissionNo}
-                      </TableCell>
-
-                      {/* Student Full Name */}
-                      <TableCell className="py-2.5 px-4 font-medium text-slate-900 dark:text-white text-sm">
-                        {student.fullName}
-                      </TableCell>
-
-                      {/* Class */}
-                      <TableCell className="py-2.5 px-4">
-                        <Badge
-                          variant="secondary"
-                          className="font-medium text-xs px-2 py-0.5"
-                        >
-                          {student.className}
-                        </Badge>
-                      </TableCell>
-
-                      {/* Primary Guardian & Phone */}
-                      <TableCell className="py-2.5 px-4">
-                        <div className="space-y-0.5">
-                          <p className="text-xs text-slate-900 dark:text-slate-100 font-medium">
-                            {student.guardianName}
-                          </p>
-                          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-mono">
-                            <Smartphone className="size-3 text-slate-400" />
-                            <span>{student.guardianPhone}</span>
-                            {!isAdmin && (
-                              <span className="text-[10px] text-slate-400 font-sans">
-                                (masked)
-                              </span>
-                            )}
-                            {isAdmin && !student.guardianPhone.includes("*") && (
-                              <button
-                                type="button"
-                                onClick={() => copyPhone(student.guardianPhone, student.id)}
-                                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors p-0.5"
-                                title="Copy guardian phone"
-                              >
-                                {copiedPhoneId === student.id ? (
-                                  <Check className="size-3 text-emerald-600" />
-                                ) : (
-                                  <Copy className="size-3" />
-                                )}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </TableCell>
-
-                      {/* Active Status Badge */}
-                      <TableCell className="py-2.5 px-4">
-                        {student.active ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                            <span className="size-1.5 rounded-full bg-emerald-500" />
-                            Active
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-                            <span className="size-1.5 rounded-full bg-slate-400" />
-                            Inactive
-                          </span>
-                        )}
-                      </TableCell>
-
-                      {/* Admin Actions */}
-                      {isAdmin && (
-                        <TableCell className="text-right py-2.5 px-4">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEdit(student)}
-                              className="size-7 p-0 text-slate-500 hover:text-slate-900 dark:hover:text-white rounded"
-                              title="Edit Student Profile"
-                            >
-                              <Edit2 className="size-3.5" />
-                              <span className="sr-only">Edit</span>
-                            </Button>
-
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={isToggling}
-                              onClick={() => handleToggleActive(student)}
-                              className={`size-7 p-0 rounded ${
-                                student.active
-                                  ? "text-slate-400 hover:text-amber-600"
-                                  : "text-emerald-600 hover:text-emerald-700"
-                              }`}
-                              title={student.active ? "Deactivate Student" : "Reactivate Student"}
-                            >
-                              {student.active ? (
-                                <UserX className="size-3.5" />
-                              ) : (
-                                <UserCheck className="size-3.5" />
-                              )}
-                              <span className="sr-only">
-                                {student.active ? "Deactivate" : "Reactivate"}
-                              </span>
-                            </Button>
-                          </div>
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  );
-                })
+                <Badge variant="outline" className="text-xs shrink-0">
+                  Inactive
+                </Badge>
               )}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
+            </div>
 
-      {/* Centered Dialog for Create / Edit */}
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground pt-1 border-t border-border">
+              <div className="min-w-0">
+                <p className="font-medium text-foreground truncate">{s.guardianName}</p>
+                <p className="font-mono mt-0.5">
+                  {s.guardianPhone} {!isAdmin && "(masked)"}
+                </p>
+              </div>
+              {isAdmin && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleEdit(s)}
+                    aria-label={`Edit ${s.fullName}`}
+                    className="min-h-11 px-3"
+                  >
+                    <Edit2 className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setConfirmToggleStudent(s)}
+                    aria-label={s.active ? `Deactivate ${s.fullName}` : `Reactivate ${s.fullName}`}
+                    className="min-h-11 px-3"
+                  >
+                    {s.active ? <UserX className="size-4" /> : <UserCheck className="size-4" />}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      />
+
       {isAdmin && (
         <>
           <StudentForm
@@ -453,7 +449,7 @@ export function StudentsManager({
             classes={classes}
             student={editingStudent}
             onSuccess={() => {
-              // State revalidated via router.refresh()
+              router.refresh();
             }}
           />
 
@@ -462,8 +458,29 @@ export function StudentsManager({
             onOpenChange={setIsBulkImportOpen}
             classes={classes}
             onSuccess={() => {
-              // State revalidated via router.refresh()
+              router.refresh();
             }}
+          />
+
+          <ConfirmDialog
+            open={confirmToggleStudent !== null}
+            onOpenChange={(open) => {
+              if (!open) setConfirmToggleStudent(null);
+            }}
+            variant={confirmToggleStudent?.active ? "destructive" : "default"}
+            title={
+              confirmToggleStudent?.active
+                ? `Deactivate ${confirmToggleStudent.fullName}?`
+                : `Reactivate ${confirmToggleStudent?.fullName ?? ""}?`
+            }
+            description={
+              confirmToggleStudent?.active
+                ? "Deactivated students are excluded from daily attendance roll calls until reactivated."
+                : "Reactivated students will appear in daily attendance roll calls again."
+            }
+            confirmLabel={confirmToggleStudent?.active ? "Deactivate" : "Reactivate"}
+            loading={isToggling}
+            onConfirm={handleConfirmToggleActive}
           />
         </>
       )}

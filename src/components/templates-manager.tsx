@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import {
@@ -60,23 +61,16 @@ export function TemplatesManager() {
   }, [templates, languageFilter]);
 
   return (
-    <div className="space-y-6 max-w-5xl">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <FileText className="size-5 text-indigo-600 dark:text-indigo-400" />
-            {locale === "am" ? "የኤስኤምኤስ ማሳወቂያ ቴምፕሌቶች (Templates)" : "SMS Notification Templates"}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {locale === "am"
-              ? "በእንግሊዝኛና በአማርኛ የተዘጋጁ የቀሪዎች፣ የማርፈድና የእርማት ማሳወቂያ መልእክቶች።"
-              : "Pre-configured and editable English and Amharic templates for student absence and attendance alerts."}
-          </p>
-        </div>
-
-        {/* Language Filter */}
-        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+    <div className="space-y-5 max-w-5xl pb-12">
+      <PageHeader
+        title={locale === "am" ? "የኤስኤምኤስ ማሳወቂያ ቴምፕሌቶች" : "SMS Notification Templates"}
+        description={
+          locale === "am"
+            ? "በእንግሊዝኛና በአማርኛ የተዘጋጁ የቀሪዎች፣ የማርፈድና የእርማት ማሳወቂያ መልእክቶች።"
+            : "English and Amharic templates for student absence and attendance alerts."
+        }
+        actions={
+          <div className="flex items-center gap-1.5 bg-muted p-1 rounded-lg">
           <button
             type="button"
             onClick={() => setLanguageFilter("ALL")}
@@ -104,14 +98,15 @@ export function TemplatesManager() {
             onClick={() => setLanguageFilter("am")}
             className={`px-2.5 py-1 text-xs rounded-md font-medium transition-colors ${
               languageFilter === "am"
-                ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-400"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground"
             }`}
           >
             አማርኛ (Amharic)
           </button>
         </div>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
         {/* Templates List */}

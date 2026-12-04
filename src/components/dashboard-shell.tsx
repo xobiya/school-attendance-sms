@@ -17,11 +17,8 @@ import {
   Menu,
   X,
   Search,
-  ChevronLeft,
-  ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
-  CheckCircle2,
   FileText,
   Zap,
   BarChart3,
@@ -33,11 +30,10 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageToggle } from "@/components/language-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
+import { BottomTabBar } from "@/components/navigation/bottom-tab-bar";
 import { I18nProvider, useI18n } from "@/lib/i18n/context";
 import { logoutAction } from "@/actions/auth.actions";
 import { cn } from "@/lib/utils";
@@ -52,7 +48,7 @@ export type DashboardUser = {
 export type NavItem = {
   title: string;
   href: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string }>;
   badge?: string | null;
   badgeColor?: string;
 };
@@ -87,7 +83,7 @@ function getSidebarServerSnapshot(): boolean {
 function ShellInner({ user, children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [commandOpen, setCommandOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -107,15 +103,13 @@ function ShellInner({ user, children }: DashboardShellProps) {
     try {
       localStorage.setItem("sidebar_collapsed", String(next));
     } catch {
-      // ignore
+      // ignore storage errors
     }
   };
 
-  // User dropdown menu state in header
   const [userMenuOpen, setUserMenuOpen] = React.useState(false);
   const userMenuRef = React.useRef<HTMLDivElement>(null);
 
-  // Close menus on route change
   const [prevPathname, setPrevPathname] = React.useState(pathname);
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
@@ -123,7 +117,6 @@ function ShellInner({ user, children }: DashboardShellProps) {
     setUserMenuOpen(false);
   }
 
-  // Click outside to close user menu
   React.useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
@@ -133,12 +126,9 @@ function ShellInner({ user, children }: DashboardShellProps) {
     if (userMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
     }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [userMenuOpen]);
 
-  // Command palette keyboard shortcut (Ctrl+K or Cmd+K)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
@@ -147,176 +137,198 @@ function ShellInner({ user, children }: DashboardShellProps) {
       }
       if (e.key === "Escape") {
         setCommandOpen(false);
+        setMobileMenuOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const navSections: NavSection[] = [
-    {
-      label: locale === "am" ? "አቴንዳንስ" : "Attendance",
-      items: [
-        {
-          title: locale === "am" ? "ዳሽቦርድ" : "Dashboard",
-          href: "/dashboard",
-          icon: LayoutDashboard,
-          badge: null,
-        },
-        ...(user.role !== "PRINCIPAL"
-          ? [
-              {
-                title: locale === "am" ? "አቴንዳንስ መዝግብ" : "Take Attendance",
-                href: "/attendance",
-                icon: CalendarCheck,
-                badge: null,
-              },
-            ]
-          : []),
-        {
-          title: locale === "am" ? "የ2 ሳምንት እይታ" : "Two-Week Grid",
-          href: "/attendance/overview",
-          icon: CalendarDays,
-          badge: null,
-        },
-        {
-          title: locale === "am" ? "ልዩነቶችና እርማቶች" : "Exceptions & Late",
-          href: "/attendance/exceptions",
-          icon: Clock,
-          badge: null,
-        },
-      ],
-    },
-    {
-      label: locale === "am" ? "ተማሪዎችና ክፍሎች" : "Classes & Students",
-      items: [
-        {
-          title: locale === "am" ? "ክፍሎች" : "Grades & Sections",
-          href: "/classes",
-          icon: School,
-          badge: null,
-        },
-        {
-          title: locale === "am" ? "የተማሪዎች ማውጫ" : "Student Directory",
-          href: "/students",
-          icon: Users,
-          badge: null,
-        },
-        {
-          title: locale === "am" ? "ወላጆችና አሳዳጊዎች" : "Parents & Guardians",
-          href: "/guardians",
-          icon: Users,
-          badge: null,
-        },
-      ],
-    },
-    {
-      label: locale === "am" ? "የወላጅ ማሳወቂያዎች" : "Parent Notifications",
-      items: [
-        {
-          title: locale === "am" ? "የመልእክት ታሪክ" : "Message History",
-          href: "/notifications",
-          icon: History,
-          badge: null,
-        },
-        {
-          title: locale === "am" ? "የኤስኤምኤስ ቴምፕሌቶች" : "SMS Templates",
-          href: "/notifications/templates",
-          icon: FileText,
-          badge: null,
-        },
-        {
-          title: locale === "am" ? "የመቅረት ፖሊሲዎች" : "Alert Policies",
-          href: "/settings/policies",
-          icon: Sliders,
-          badge: "Engine",
-          badgeColor: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
-        },
-        {
-          title: locale === "am" ? "የሙከራ ኤስኤምኤስ" : "SMS Test Mode",
-          href: "/notifications/test",
-          icon: Zap,
-          badge: "0 Cost",
-          badgeColor: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
-        },
-        {
-          title: locale === "am" ? "የSMSHub ውቅር" : "SMSHub Integration",
-          href: "/settings/smshub",
-          icon: Smartphone,
-          badge: null,
-        },
-      ],
-    },
-    {
-      label: locale === "am" ? "ሪፖርቶችና ትንታኔዎች" : "Reports & Analytics",
-      items: [
-        {
-          title: locale === "am" ? "የትምህርት ሪፖርቶች" : "Reports & Analytics",
-          href: "/reports",
-          icon: BarChart3,
-          badge: null,
-        },
-      ],
-    },
-    {
-      label: locale === "am" ? "አስተዳደር" : "Administration",
-      items: [
-        {
-          title: locale === "am" ? "መምህራንና ሠራተኞች" : "Teachers & Staff",
-          href: "/teachers",
-          icon: GraduationCap,
-          badge: user.role === "ADMIN" ? "Admin" : null,
-          badgeColor: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
-        },
-        ...(user.role === "ADMIN"
-          ? [
-              {
-                title: locale === "am" ? "የኦዲት መዝገብ" : "Audit Logs",
-                href: "/audit-logs",
-                icon: Shield,
-                badge: "Admin",
-                badgeColor:
-                  "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
-              },
-            ]
-          : []),
-        {
-          title: locale === "am" ? "የት/ቤት ቅንብሮች" : "School Settings",
-          href: "/settings",
-          icon: Settings,
-          badge: null,
-        },
-      ],
-    },
-  ];
+  const isAdmin = user.role === "ADMIN";
+  const isPrincipal = user.role === "PRINCIPAL";
+  const isTeacher = user.role === "TEACHER";
 
-  // Quick navigation items for Cmd+K search
-  const allNavItems: NavItem[] = navSections.flatMap((s) => s.items);
+  // Strictly role-aware navigation sections
+  const navSections: NavSection[] = React.useMemo(() => {
+    const sections: NavSection[] = [
+      {
+        label: locale === "am" ? "አቴንዳንስ" : "Attendance",
+        items: [
+          {
+            title: locale === "am" ? "ዳሽቦርድ" : "Dashboard",
+            href: "/dashboard",
+            icon: LayoutDashboard,
+          },
+          ...(!isPrincipal
+            ? [
+                {
+                  title: locale === "am" ? "አቴንዳንስ መዝግብ" : "Take Attendance",
+                  href: "/attendance",
+                  icon: CalendarCheck,
+                },
+              ]
+            : []),
+          {
+            title: locale === "am" ? "የ2 ሳምንት እይታ" : "Two-Week Grid",
+            href: "/attendance/overview",
+            icon: CalendarDays,
+          },
+          {
+            title: locale === "am" ? "ልዩነቶችና እርማቶች" : "Exceptions & Late",
+            href: "/attendance/exceptions",
+            icon: Clock,
+          },
+        ],
+      },
+      {
+        label: locale === "am" ? "ተማሪዎችና ክፍሎች" : "Classes & Students",
+        items: [
+          {
+            title: locale === "am" ? "ክፍሎች" : "Classes",
+            href: "/classes",
+            icon: School,
+          },
+          {
+            title: locale === "am" ? "የተማሪዎች ማውጫ" : "Students",
+            href: "/students",
+            icon: Users,
+          },
+          ...(isAdmin
+            ? [
+                {
+                  title: locale === "am" ? "ወላጆችና አሳዳጊዎች" : "Guardians",
+                  href: "/guardians",
+                  icon: Users,
+                },
+              ]
+            : []),
+        ],
+      },
+    ];
+
+    if (isAdmin || isPrincipal) {
+      sections.push({
+        label: locale === "am" ? "የወላጅ ማሳወቂያዎች" : "Notifications",
+        items: [
+          {
+            title: locale === "am" ? "የመልእክት ታሪክ" : "SMS Logs",
+            href: "/notifications",
+            icon: History,
+          },
+          ...(isAdmin
+            ? [
+                {
+                  title: locale === "am" ? "የኤስኤምኤስ ቴምፕሌቶች" : "SMS Templates",
+                  href: "/notifications/templates",
+                  icon: FileText,
+                },
+                {
+                  title: locale === "am" ? "የመቅረት ፖሊሲዎች" : "Alert Policies",
+                  href: "/settings/policies",
+                  icon: Sliders,
+                },
+                {
+                  title: locale === "am" ? "የሙከራ ኤስኤምኤስ" : "SMS Test Mode",
+                  href: "/notifications/test",
+                  icon: Zap,
+                },
+                {
+                  title: locale === "am" ? "የSMSHub ውቅር" : "SMSHub Settings",
+                  href: "/settings/smshub",
+                  icon: Smartphone,
+                },
+              ]
+            : []),
+        ],
+      });
+
+      sections.push({
+        label: locale === "am" ? "ሪፖርቶች" : "Reports",
+        items: [
+          {
+            title: locale === "am" ? "የትምህርት ሪፖርቶች" : "Reports & Analytics",
+            href: "/reports",
+            icon: BarChart3,
+          },
+        ],
+      });
+    }
+
+    if (isAdmin) {
+      sections.push({
+        label: locale === "am" ? "አስተዳደር" : "Administration",
+        items: [
+          {
+            title: locale === "am" ? "መምህራንና ሠራተኞች" : "Teachers & Staff",
+            href: "/teachers",
+            icon: GraduationCap,
+          },
+          {
+            title: locale === "am" ? "የኦዲት መዝገብ" : "Audit Logs",
+            href: "/audit-logs",
+            icon: Shield,
+          },
+          {
+            title: locale === "am" ? "የት/ቤት ቅንብሮች" : "School Settings",
+            href: "/settings",
+            icon: Settings,
+          },
+        ],
+      });
+    }
+
+    if (isTeacher) {
+      sections.push({
+        label: locale === "am" ? "መለያ" : "Account",
+        items: [
+          {
+            title: locale === "am" ? "የግል መገለጫ" : "My Profile",
+            href: "/profile",
+            icon: User,
+          },
+        ],
+      });
+    }
+
+    return sections;
+  }, [locale, isAdmin, isPrincipal, isTeacher]);
+
+  const allNavItems: NavItem[] = React.useMemo(
+    () => navSections.flatMap((s) => s.items),
+    [navSections]
+  );
+
   const filteredCommandItems: NavItem[] = allNavItems.filter((i) =>
     i.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const isRouteActive = (href: string) => {
+    if (href === "/attendance") return pathname === "/attendance";
+    if (href === "/notifications") return pathname === "/notifications";
+    if (href === "/settings") return pathname === "/settings";
+    return pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col antialiased text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen bg-background text-foreground flex flex-col antialiased">
       {/* Top Universal Navbar */}
-      <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="flex h-14 items-center justify-between px-3 sm:px-6">
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-card/95 backdrop-blur-md no-print">
+        <div className="flex h-14 items-center justify-between px-3 sm:px-6 gap-2">
           {/* Left: Brand & Mobile Trigger & Desktop Sidebar Toggle */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden inline-flex items-center justify-center size-8 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
-              aria-label="Open navigation menu"
+              className="md:hidden inline-flex items-center justify-center size-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={locale === "am" ? "ምናሌ ክፈት" : "Open navigation menu"}
             >
-              <Menu className="size-4" />
+              <Menu className="size-5" />
             </button>
 
-            {/* Desktop Collapsible Toggle Button */}
             <button
               type="button"
               onClick={toggleCollapsed}
-              className="hidden md:inline-flex items-center justify-center size-8 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="hidden md:inline-flex items-center justify-center size-9 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
               aria-label={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
             >
@@ -327,15 +339,16 @@ function ShellInner({ user, children }: DashboardShellProps) {
               )}
             </button>
 
-            <Link href="/dashboard" className="flex items-center gap-2">
-              <div className="size-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2.5 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <div className="size-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-xs">
                 <Bell className="size-4" />
               </div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-slate-900 dark:text-white text-sm tracking-tight">
-                  School Attendance
-                </span>
-              </div>
+              <span className="font-bold text-foreground text-sm tracking-tight truncate">
+                {locale === "am" ? "የትምህርት ቤት አቴንዳንስ" : "School Attendance Management"}
+              </span>
             </Link>
           </div>
 
@@ -344,119 +357,82 @@ function ShellInner({ user, children }: DashboardShellProps) {
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 text-xs transition-colors"
+              className="w-full h-9 flex items-center justify-between px-3 rounded-lg border border-border bg-muted/50 text-muted-foreground hover:bg-muted text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <div className="flex items-center gap-2">
+              <span className="flex items-center gap-2">
                 <Search className="size-3.5" />
-                <span>Search pages &amp; classes...</span>
-              </div>
-              <kbd className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-[10px] text-slate-600 dark:text-slate-400">
+                <span>{locale === "am" ? "ገጾችን ይፈልጉ..." : "Search pages..."}</span>
+              </span>
+              <kbd className="inline-flex items-center px-1.5 py-0.5 rounded border border-border bg-card font-mono text-[10px] text-muted-foreground">
                 Ctrl K
               </kbd>
             </button>
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2">
-            {/* Role Switcher */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <RoleSwitcher currentRole={user.role} />
-
-            {/* Language Switcher (EN / AM) */}
             <LanguageToggle />
-
-            {/* Quick Action: Mark Attendance */}
-            <Link href="/attendance">
-              <Button
-                size="sm"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs h-8 gap-1.5 px-2.5 sm:px-3 rounded-lg shadow-xs"
-              >
-                <CalendarCheck className="size-3.5" />
-                <span className="hidden sm:inline">
-                  {locale === "am" ? "አቴንዳንስ መዝግብ" : "Take Attendance"}
-                </span>
-              </Button>
-            </Link>
-
-            {/* Dark / Light Mode Toggle */}
             <ThemeToggle />
 
-            {/* Direct Sign Out Button in Header */}
-            <form action={logoutAction} className="inline-flex">
-              <Button
-                variant="ghost"
-                size="sm"
-                type="submit"
-                className="size-8 p-0 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                title={locale === "am" ? "ውጣ" : "Sign out"}
-                aria-label="Sign out"
-              >
-                <LogOut className="size-4 text-rose-500" />
-              </Button>
-            </form>
-
-            {/* Header User Profile Dropdown Menu */}
+            {/* User Account Dropdown */}
             <div className="relative" ref={userMenuRef}>
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}
-                className="flex items-center gap-2 p-1 pl-1.5 pr-2 rounded-full md:rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-xs"
+                className="flex items-center gap-2 min-h-11 sm:min-h-9 px-2 rounded-lg border border-border bg-muted/40 hover:bg-muted transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-expanded={userMenuOpen}
                 aria-label="User account menu"
               >
-                <div className="size-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
-                  {user.name ? user.name.slice(0, 2).toUpperCase() : user.role === "ADMIN" ? "AD" : "TC"}
+                <div className="size-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs shrink-0">
+                  {user.name
+                    ? user.name.slice(0, 2).toUpperCase()
+                    : user.role.slice(0, 2)}
                 </div>
                 <div className="hidden md:flex flex-col text-left leading-tight">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 max-w-[100px] truncate text-xs">
-                    {user.name || (user.role === "ADMIN" ? "Administrator" : "Teacher")}
+                  <span className="font-semibold text-foreground max-w-[110px] truncate text-xs">
+                    {user.name || user.role}
                   </span>
-                  <span className="text-[10px] text-slate-400 capitalize">
+                  <span className="text-[10px] text-muted-foreground capitalize">
                     {user.role.toLowerCase()}
                   </span>
                 </div>
-                <ChevronDown className="size-3 text-slate-400 hidden md:block" />
+                <ChevronDown className="size-3.5 text-muted-foreground hidden md:block" />
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl py-1.5 z-50 text-xs">
-                  <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
-                    <p className="font-semibold text-slate-900 dark:text-white truncate">
+                <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg py-1.5 z-50 text-xs">
+                  <div className="px-3 py-2 border-b border-border">
+                    <p className="font-semibold truncate">
                       {user.name || "User Account"}
                     </p>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                    <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                       {user.email || "No email"}
                     </p>
-                    <div className="mt-1.5">
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
-                        {user.role}
-                      </span>
-                    </div>
+                    <span className="mt-1.5 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                      {user.role}
+                    </span>
                   </div>
 
                   <div className="py-1">
                     <Link
                       href="/profile"
                       onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium transition-colors"
+                      className="flex items-center gap-2.5 px-3 py-2.5 hover:bg-muted font-medium transition-colors"
                     >
-                      <User className="size-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                      <div>
-                        <p className="leading-none">{locale === "am" ? "የግል መገለጫ" : "My Profile"}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          {locale === "am" ? "መለያና የይለፍ ቃል" : "Account details & security"}
-                        </p>
-                      </div>
+                      <User className="size-4 text-primary shrink-0" />
+                      <span>{locale === "am" ? "የግል መገለጫ" : "My Profile"}</span>
                     </Link>
                   </div>
 
-                  <div className="border-t border-slate-100 dark:border-slate-800 pt-1">
+                  <div className="border-t border-border pt-1">
                     <form action={logoutAction}>
                       <button
                         type="submit"
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium transition-colors text-left"
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-destructive hover:bg-destructive/10 font-medium transition-colors text-left"
                       >
                         <LogOut className="size-4 shrink-0" />
-                        <span>{locale === "am" ? "መውጣት (Sign out)" : "Sign out"}</span>
+                        <span>{locale === "am" ? "ውጣ" : "Sign out"}</span>
                       </button>
                     </form>
                   </div>
@@ -469,138 +445,110 @@ function ShellInner({ user, children }: DashboardShellProps) {
 
       {/* Main Container: Sidebar + Content */}
       <div className="flex-1 flex w-full">
-        {/* Desktop Fixed Collapsible / Expandable Sidebar */}
+        {/* Desktop Fixed Collapsible Sidebar */}
         <aside
+          aria-label="Primary navigation"
           className={cn(
-            "hidden md:flex flex-col fixed top-14 bottom-0 left-0 z-30 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 transition-all duration-200 ease-in-out",
+            "hidden md:flex flex-col fixed top-14 bottom-0 left-0 z-30 border-r border-border bg-sidebar p-3 transition-all duration-200 ease-in-out no-print",
             collapsed ? "w-16" : "w-60"
           )}
         >
           <div className="space-y-4 overflow-y-auto flex-1 pr-0.5">
-            {/* Navigation Groups */}
-            <div className="space-y-4">
-              {navSections.map((section) => (
-                <div key={section.label} className="space-y-1">
-                  {!collapsed && (
-                    <p className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                      {section.label}
-                    </p>
-                  )}
-                  <nav className="space-y-0.5">
-                    {section.items.map((item) => {
-                      const Icon = item.icon;
-                      const isActive =
-                        pathname === item.href ||
-                        (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            {navSections.map((section) => (
+              <div key={section.label} className="space-y-1">
+                {!collapsed && (
+                  <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {section.label}
+                  </p>
+                )}
+                <nav className="space-y-0.5">
+                  {section.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = isRouteActive(item.href);
 
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          title={collapsed ? item.title : undefined}
-                          className={cn(
-                            "flex items-center rounded-lg text-xs font-medium transition-colors",
-                            collapsed
-                              ? "justify-center size-9 mx-auto"
-                              : "justify-between px-2.5 py-1.5",
-                            isActive
-                              ? "bg-indigo-600 text-white font-semibold shadow-xs"
-                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
-                          )}
-                        >
-                          <div className={cn("flex items-center", collapsed ? "" : "gap-2.5")}>
-                            <Icon
-                              className={cn(
-                                "size-4 shrink-0",
-                                isActive
-                                  ? "text-white"
-                                  : "text-slate-500 dark:text-slate-400"
-                              )}
-                            />
-                            {!collapsed && <span className="truncate">{item.title}</span>}
-                          </div>
-
-                          {!collapsed && item.badge && (
-                            <span
-                              className={cn(
-                                "text-[10px] font-semibold px-1.5 py-0.2 rounded border shrink-0",
-                                isActive
-                                  ? "bg-white/20 text-white border-white/30"
-                                  : item.badgeColor || "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                              )}
-                            >
-                              {item.badge}
-                            </span>
-                          )}
-                        </Link>
-                      );
-                    })}
-                  </nav>
-                </div>
-              ))}
-            </div>
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        title={collapsed ? item.title : undefined}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex items-center rounded-lg text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          collapsed
+                            ? "justify-center size-10 mx-auto"
+                            : "justify-between px-2.5 py-2",
+                          active
+                            ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
+                            : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                        )}
+                      >
+                        <div className={cn("flex items-center min-w-0", collapsed ? "" : "gap-2.5")}>
+                          <Icon className="size-4 shrink-0" />
+                          {!collapsed && <span className="truncate">{item.title}</span>}
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+            ))}
           </div>
         </aside>
 
         {/* Mobile Navigation Drawer Overlay */}
         {mobileMenuOpen && (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs md:hidden"
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs md:hidden"
             onClick={() => setMobileMenuOpen(false)}
           >
             <div
-              className="fixed inset-y-0 left-0 w-64 bg-white dark:bg-slate-900 p-4 shadow-xl flex flex-col justify-between border-r border-slate-200 dark:border-slate-800"
+              className="fixed inset-y-0 left-0 w-72 bg-card p-4 shadow-xl flex flex-col justify-between border-r border-border"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="space-y-4 overflow-y-auto max-h-[calc(100vh-6rem)]">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center gap-2">
-                    <div className="size-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
-                      <Bell className="size-3.5" />
+              <div className="space-y-4 overflow-y-auto max-h-[calc(100vh-5rem)]">
+                <div className="flex items-center justify-between pb-3 border-b border-border">
+                  <div className="flex items-center gap-2.5">
+                    <div className="size-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+                      <Bell className="size-4" />
                     </div>
-                    <span className="font-bold text-slate-900 dark:text-white text-sm">
-                      School Attendance
+                    <span className="font-bold text-foreground text-sm">
+                      {locale === "am" ? "የትምህርት ቤት አቴንዳንስ" : "School Attendance Management"}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="p-1 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    aria-label="Close menu"
+                    className="inline-flex items-center justify-center size-11 rounded-lg text-muted-foreground hover:bg-muted"
                   >
-                    <X className="size-4" />
+                    <X className="size-5" />
                   </button>
                 </div>
 
                 {navSections.map((sec) => (
                   <div key={sec.label} className="space-y-1">
-                    <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {sec.label}
                     </p>
                     <nav className="space-y-0.5">
                       {sec.items.map((item) => {
                         const Icon = item.icon;
-                        const isActive = pathname === item.href;
+                        const active = isRouteActive(item.href);
                         return (
                           <Link
                             key={item.href}
                             href={item.href}
                             onClick={() => setMobileMenuOpen(false)}
+                            aria-current={active ? "page" : undefined}
                             className={cn(
-                              "flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium",
-                              isActive
-                                ? "bg-indigo-600 text-white font-semibold"
-                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              "flex items-center gap-2.5 min-h-11 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                              active
+                                ? "bg-primary text-primary-foreground font-semibold"
+                                : "text-foreground/80 hover:bg-muted"
                             )}
                           >
-                            <div className="flex items-center gap-2">
-                              <Icon className="size-4 shrink-0" />
-                              <span>{item.title}</span>
-                            </div>
-                            {item.badge && (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded border bg-slate-100 dark:bg-slate-800">
-                                {item.badge}
-                              </span>
-                            )}
+                            <Icon className="size-4 shrink-0" />
+                            <span>{item.title}</span>
                           </Link>
                         );
                       })}
@@ -609,13 +557,12 @@ function ShellInner({ user, children }: DashboardShellProps) {
                 ))}
               </div>
 
-              <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="pt-3 border-t border-border">
                 <form action={logoutAction}>
                   <Button
                     variant="ghost"
-                    size="sm"
                     type="submit"
-                    className="w-full justify-start gap-2 text-rose-600 text-xs px-3"
+                    className="w-full min-h-11 justify-start gap-2.5 text-destructive hover:bg-destructive/10 text-sm px-3"
                   >
                     <LogOut className="size-4" />
                     <span>{locale === "am" ? "ውጣ" : "Sign out"}</span>
@@ -626,10 +573,10 @@ function ShellInner({ user, children }: DashboardShellProps) {
           </div>
         )}
 
-        {/* Main Content Area (Offset for fixed sidebar on md+) */}
+        {/* Main Content Area */}
         <main
           className={cn(
-            "flex-1 p-4 sm:p-6 lg:p-8 w-full transition-all duration-200 min-h-[calc(100vh-3.5rem)]",
+            "flex-1 p-4 pb-24 sm:p-6 sm:pb-24 md:pb-8 lg:p-8 w-full transition-all duration-200 min-h-[calc(100vh-3.5rem)]",
             collapsed ? "md:ml-16" : "md:ml-60"
           )}
         >
@@ -637,34 +584,37 @@ function ShellInner({ user, children }: DashboardShellProps) {
         </main>
       </div>
 
+      {/* Mobile Bottom Tab Bar */}
+      <BottomTabBar role={user.role} onOpenMore={() => setMobileMenuOpen(true)} />
+
       {/* Command Palette Modal (Ctrl+K) */}
       {commandOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-start justify-center pt-20 px-4"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center pt-20 px-4"
           onClick={() => setCommandOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden"
+            className="w-full max-w-lg bg-card rounded-xl shadow-2xl border border-border overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800">
-              <Search className="size-4 text-slate-400 shrink-0" />
+            <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-border">
+              <Search className="size-4 text-muted-foreground shrink-0" />
               <input
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Type to search modules, classes, and settings..."
-                className="w-full bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden"
+                placeholder={locale === "am" ? "ገጾችን ይፈልጉ..." : "Type to jump to a page..."}
+                className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-slate-400">
+              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-border text-muted-foreground">
                 ESC
               </kbd>
             </div>
 
             <div className="p-2 max-h-72 overflow-y-auto space-y-1">
               {filteredCommandItems.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">
-                  No matching modules found.
+                <div className="py-6 text-center text-xs text-muted-foreground">
+                  No matching pages found.
                 </div>
               ) : (
                 filteredCommandItems.map((item) => {
@@ -677,15 +627,13 @@ function ShellInner({ user, children }: DashboardShellProps) {
                         router.push(item.href);
                         setCommandOpen(false);
                       }}
-                      className="w-full flex items-center justify-between p-2 rounded-lg text-xs hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors text-left"
+                      className="w-full flex items-center justify-between min-h-11 px-3 py-2 rounded-lg text-sm hover:bg-muted text-foreground transition-colors text-left"
                     >
                       <div className="flex items-center gap-2.5">
-                        <Icon className="size-4 text-slate-400" />
-                        <span className="font-medium text-slate-900 dark:text-white">
-                          {item.title}
-                        </span>
+                        <Icon className="size-4 text-muted-foreground" />
+                        <span className="font-medium">{item.title}</span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-400">
+                      <span className="text-[11px] font-mono text-muted-foreground">
                         {item.href}
                       </span>
                     </button>

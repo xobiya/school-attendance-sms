@@ -1,25 +1,17 @@
 "use client";
 
 import * as React from "react";
-import {
-  Settings,
-  School,
-  Calendar,
-  Clock,
-  Shield,
-  Bell,
-  CheckCircle2,
-  Save,
-} from "lucide-react";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { School, Clock, Save } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 
 export function SchoolSettingsManager() {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
 
   const [schoolName, setSchoolName] = React.useState("Addis Ababa Academy");
   const [academicYear, setAcademicYear] = React.useState("2017 E.C. (2024/2025)");
@@ -32,83 +24,89 @@ export function SchoolSettingsManager() {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      {/* Header */}
-      <div className="pb-2 border-b border-slate-200 dark:border-slate-800">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-          <Settings className="size-5 text-indigo-600 dark:text-indigo-400" />
-          {locale === "am" ? "የትምህርት ቤት አጠቃላይ ቅንብሮችና ፖሊሲዎች" : "School Settings & Attendance Policies"}
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          {locale === "am"
+    <div className="space-y-5 max-w-4xl pb-12">
+      <PageHeader
+        title={locale === "am" ? "የትምህርት ቤት ቅንብሮች" : "School Settings"}
+        description={
+          locale === "am"
             ? "የትምህርት ዘመን፣ የስራ ቀናት፣ የማርፈድ ገደብና የመገኘት መቆጣጠሪያ ፖሊሲዎችን ያዋቅሩ።"
-            : "Institutional parameters, academic calendar defaults, late arrival thresholds, and notification rules."}
-        </p>
-      </div>
+            : "Institutional parameters, academic calendar defaults, late arrival thresholds, and notification rules."
+        }
+      />
 
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* School Profile */}
-        <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+      <form onSubmit={handleSave} className="space-y-5">
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-3 border-b border-border">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <School className="size-4 text-indigo-600" />
+              <School className="size-4 text-primary" />
               Institutional Identity
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 text-xs">
+          <CardContent className="space-y-4 pt-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">School Name</Label>
+                <Label htmlFor="school-name" className="text-xs font-semibold">
+                  School Name
+                </Label>
                 <Input
+                  id="school-name"
                   value={schoolName}
                   onChange={(e) => setSchoolName(e.target.value)}
-                  className="text-xs bg-slate-50 dark:bg-slate-950"
+                  className="min-h-11 sm:min-h-9 text-sm"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Active Academic Year</Label>
+                <Label htmlFor="academic-year" className="text-xs font-semibold">
+                  Active Academic Year
+                </Label>
                 <Input
+                  id="academic-year"
                   value={academicYear}
                   onChange={(e) => setAcademicYear(e.target.value)}
-                  className="text-xs bg-slate-50 dark:bg-slate-950"
+                  className="min-h-11 sm:min-h-9 text-sm"
                 />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Attendance Policy Rules */}
-        <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+        <Card className="border-border bg-card">
+          <CardHeader className="pb-3 border-b border-border">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <Clock className="size-4 text-indigo-600" />
+              <Clock className="size-4 text-primary" />
               Attendance Timing &amp; Thresholds
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 pt-4 text-xs">
+          <CardContent className="space-y-4 pt-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Late Arrival Threshold (Minutes)</Label>
+                <Label htmlFor="late-threshold" className="text-xs font-semibold">
+                  Late Arrival Threshold (Minutes)
+                </Label>
                 <Input
+                  id="late-threshold"
                   type="number"
                   value={lateThreshold}
                   onChange={(e) => setLateThreshold(e.target.value)}
-                  className="text-xs bg-slate-50 dark:bg-slate-950"
+                  className="min-h-11 sm:min-h-9 text-sm"
                 />
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-muted-foreground">
                   Arrivals after this many minutes past bell are logged as Late.
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Teacher Submission Deadline</Label>
+                <Label htmlFor="submission-cutoff" className="text-xs font-semibold">
+                  Teacher Submission Deadline
+                </Label>
                 <Input
+                  id="submission-cutoff"
                   value={submissionCutoff}
                   onChange={(e) => setSubmissionCutoff(e.target.value)}
-                  className="text-xs bg-slate-50 dark:bg-slate-950"
+                  className="min-h-11 sm:min-h-9 text-sm"
                 />
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-muted-foreground">
                   Submissions missing after this time trigger Missing Attendance alerts.
                 </p>
               </div>
@@ -117,8 +115,8 @@ export function SchoolSettingsManager() {
         </Card>
 
         <div className="flex justify-end">
-          <Button type="submit" size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-9 gap-1.5">
-            <Save className="size-3.5" />
+          <Button type="submit" className="min-h-11 sm:min-h-9 gap-2 text-xs font-semibold">
+            <Save className="size-4" />
             <span>Save School Policies</span>
           </Button>
         </div>

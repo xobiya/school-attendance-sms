@@ -28,7 +28,7 @@ export function SmsTestManager() {
 
   const [phone, setPhone] = React.useState("0911234567");
   const [message, setMessage] = React.useState(
-    "AbsentAlert Test: Student Almaz Kebede was marked absent on Oct 25."
+    "School Attendance Management Test: Student Almaz Kebede was marked absent on Oct 25."
   );
   const [isRunning, setIsRunning] = React.useState(false);
   const [result, setResult] = React.useState<SmsTestResult | null>(null);
@@ -36,7 +36,7 @@ export function SmsTestManager() {
   // Live calculation of encoding & characters
   const isUnicode = React.useMemo(() => /[\u1200-\u137F]/.test(message), [message]);
   const charLimit = isUnicode ? 70 : 160;
-  const signature = "\n\n- AbsentAlert Demo | 0982428697";
+  const signature = "\n\n- School Attendance Management | 0982428697";
   const estimatedFinalText = message + signature;
   const totalChars = estimatedFinalText.length;
   const segments = Math.ceil(totalChars / charLimit) || 1;
@@ -72,7 +72,7 @@ export function SmsTestManager() {
   const sampleMessages = [
     {
       label: "English Absence Alert",
-      text: "AbsentAlert: Student Almaz Kebede was marked absent from Class 7 B today Oct 25.",
+      text: "School Attendance Management: Student Almaz Kebede was marked absent from Class 7 B today Oct 25.",
     },
     {
       label: "Amharic Absence Alert (አማርኛ)",

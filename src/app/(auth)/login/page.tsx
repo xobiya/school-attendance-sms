@@ -11,17 +11,12 @@ import {
   Lock,
   Mail,
   ShieldAlert,
-  CheckCircle2,
   Eye,
   EyeOff,
-  Sparkles,
-  ShieldCheck,
-  Zap,
-  GraduationCap,
   ArrowRight,
+  Loader2,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { cn } from "@/lib/utils";
 
 export default function LoginPage() {
   const [state, formAction, isPending] = useActionState<AuthActionResult | null, FormData>(
@@ -29,13 +24,11 @@ export default function LoginPage() {
     null
   );
 
-  const [email, setEmail] = useState("admin@gmail.com");
-  const [password, setPassword] = useState("admin@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [activeTab, setActiveTab] = useState<"admin" | "teacher">("admin");
 
-  const fillCredentials = (role: "admin" | "teacher") => {
-    setActiveTab(role);
+  const fillDemo = (role: "admin" | "teacher") => {
     if (role === "admin") {
       setEmail("admin@gmail.com");
       setPassword("admin@123");
@@ -46,94 +39,52 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-center items-center px-4 py-12 bg-slate-50 dark:bg-slate-950 overflow-hidden select-none">
-      {/* Ambient Radial Gradient Mesh Background */}
-      <div className="absolute top-1/4 -left-40 size-96 rounded-full bg-blue-500/15 dark:bg-blue-600/10 blur-3xl pointer-events-none" />
-      <div className="absolute top-1/3 -right-40 size-96 rounded-full bg-indigo-500/15 dark:bg-indigo-600/10 blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 left-1/3 size-80 rounded-full bg-emerald-500/10 dark:bg-emerald-600/5 blur-3xl pointer-events-none" />
-
-      {/* Top Bar with Theme Toggle */}
-      <header className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-3 z-20">
-        <div className="p-1 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 backdrop-blur-md shadow-xs">
-          <ThemeToggle />
-        </div>
+    <div className="min-h-screen flex flex-col justify-center items-center px-4 py-10 bg-background text-foreground">
+      {/* Top Right Theme Toggle */}
+      <header className="fixed top-4 right-4 z-20">
+        <ThemeToggle />
       </header>
 
-      <div className="relative w-full max-w-md z-10 space-y-6">
+      <main className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center size-14 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-500 text-white shadow-xl shadow-blue-500/30 ring-4 ring-blue-500/10 dark:ring-blue-500/20 transform hover:scale-105 transition-transform duration-200">
-            <Bell className="size-7" />
+          <div className="inline-flex items-center justify-center size-12 rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <Bell className="size-6" />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            School Attendance
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            School Attendance Management
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-            Attendance tracking &amp; automated guardian SMS alerts
+          <p className="text-sm text-muted-foreground">
+            Daily roll call and guardian SMS notifications
           </p>
         </div>
 
-        {/* Login Glassmorphism Card */}
-        <Card className="border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/80 backdrop-blur-xl shadow-xl shadow-slate-200/50 dark:shadow-slate-950/50 rounded-2xl overflow-hidden">
-          {/* Quick Demo Switcher Tabs */}
-          <div className="p-2 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/50">
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800/60">
-              <button
-                type="button"
-                onClick={() => fillCredentials("admin")}
-                className={cn(
-                  "flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all duration-200",
-                  activeTab === "admin"
-                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-              >
-                <ShieldCheck className="size-3.5 text-purple-600 dark:text-purple-400" />
-                <span>Admin Login</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fillCredentials("teacher")}
-                className={cn(
-                  "flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all duration-200",
-                  activeTab === "teacher"
-                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                )}
-              >
-                <GraduationCap className="size-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Teacher Login</span>
-              </button>
-            </div>
-          </div>
-
-          <CardHeader className="space-y-1 pb-3 pt-5 px-6">
-            <CardTitle className="text-lg font-bold text-slate-900 dark:text-white">
-              {activeTab === "admin" ? "Administrator Access" : "Teacher Access"}
-            </CardTitle>
-            <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-              {activeTab === "admin"
-                ? "Full control over classes, teachers, student rosters, and SMS dispatch history."
-                : "Mark daily class attendance for Class 7 B and track student trends."}
+        <Card className="border border-border bg-card shadow-sm rounded-2xl">
+          <CardHeader className="space-y-1 pb-4">
+            <CardTitle className="text-lg font-semibold">Sign in</CardTitle>
+            <CardDescription className="text-xs">
+              Enter your school staff email and password to continue.
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="space-y-4 px-6 pb-6 pt-0">
+          <CardContent className="space-y-4">
             {state?.error && (
-              <div className="rounded-xl bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/60 flex items-start gap-2.5 animate-in fade-in duration-200">
-                <ShieldAlert className="size-4 shrink-0 text-red-600 dark:text-red-400 mt-0.5" />
+              <div
+                role="alert"
+                className="rounded-xl bg-status-absent-bg p-3 text-xs text-status-absent border border-status-absent-border flex items-start gap-2.5"
+              >
+                <ShieldAlert className="size-4 shrink-0 mt-0.5" />
                 <span>{state.error}</span>
               </div>
             )}
 
             <form action={formAction} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <Label htmlFor="email" className="text-xs font-medium">
                   Email Address
                 </Label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-2.5 size-4 text-slate-400" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                   <Input
                     id="email"
                     name="email"
@@ -142,38 +93,34 @@ export default function LoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="pl-10 h-10 text-xs rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus-visible:ring-blue-500"
+                    className="pl-10 min-h-11 text-sm"
                     autoComplete="email"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password" className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Password
-                  </Label>
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    {activeTab === "admin" ? "admin@123" : "teacher@123"}
-                  </span>
-                </div>
+                <Label htmlFor="password" className="text-xs font-medium">
+                  Password
+                </Label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-2.5 size-4 text-slate-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                   <Input
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
+                    placeholder="Enter your password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10 pr-10 h-10 text-xs rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus-visible:ring-blue-500"
+                    className="pl-10 pr-12 min-h-11 text-sm"
                     autoComplete="current-password"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center size-9 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
@@ -182,35 +129,50 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                className="w-full h-10 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold text-xs shadow-md shadow-blue-500/25 transition-all duration-200 active:scale-98 gap-1.5"
+                className="w-full min-h-11 font-semibold text-sm gap-2"
                 disabled={isPending}
               >
                 {isPending ? (
-                  <span className="flex items-center gap-2">
-                    <span className="size-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Signing in...
-                  </span>
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>Signing in...</span>
+                  </>
                 ) : (
-                  <span className="flex items-center gap-1.5">
-                    <span>Sign in to Dashboard</span>
-                    <ArrowRight className="size-3.5" />
-                  </span>
+                  <>
+                    <span>Sign in</span>
+                    <ArrowRight className="size-4" />
+                  </>
                 )}
               </Button>
             </form>
 
-            {/* Quick Demo Footer */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80">
-              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <Zap className="size-3 text-amber-500" /> Demo credentials auto-filled
-                </span>
-                <span className="font-mono text-slate-400">v0.0.1</span>
+            {/* Subtle Demo Quick-Fill */}
+            <div className="pt-3 border-t border-border flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Demo access:</span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fillDemo("admin")}
+                  className="h-8 text-xs"
+                >
+                  Fill Admin
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fillDemo("teacher")}
+                  className="h-8 text-xs"
+                >
+                  Fill Teacher
+                </Button>
               </div>
             </div>
           </CardContent>
         </Card>
-      </div>
+      </main>
     </div>
   );
 }

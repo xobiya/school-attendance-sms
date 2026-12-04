@@ -31,6 +31,7 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Table,
   TableHeader,
@@ -135,42 +136,35 @@ export function ReportsManager({
   };
 
   return (
-    <div className="space-y-6 max-w-6xl">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <BarChart3 className="size-5 text-indigo-600 dark:text-indigo-400" />
-            {locale === "am" ? "የትምህርት ትንታኔዎችና ሪፖርቶች" : "Educational Analytics & Reports"}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {locale === "am"
-              ? "የዕለት አቴንዳንስ አዝማሚያ፣ የክፍሎች ንጽጽር፣ ተደጋጋሚ ቀሪዎችና የSMSHub ክሬዲት ወጪ።"
-              : "Institutional attendance percentages, chronic absenteeism risk queue, and carrier credit metrics."}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 print:hidden">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={exportCsv}
-            className="h-8 text-xs gap-1.5 border-slate-200 dark:border-slate-800"
-          >
-            <Download className="size-3.5 text-indigo-600" />
-            <span>Export CSV</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.print()}
-            className="h-8 text-xs gap-1.5 border-slate-200 dark:border-slate-800"
-          >
-            <FileSpreadsheet className="size-3.5 text-emerald-600" />
-            <span>Export PDF</span>
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-5 max-w-6xl pb-12">
+      <PageHeader
+        title={locale === "am" ? "የትምህርት ትንታኔዎችና ሪፖርቶች" : "Reports & Analytics"}
+        description={
+          locale === "am"
+            ? "የዕለት አቴንዳንስ አዝማሚያ፣ የክፍሎች ንጽጽር፣ ተደጋጋሚ ቀሪዎችና የSMSHub ክሬዲት ወጪ።"
+            : "Attendance trends, class comparisons, chronic absenteeism, and carrier credit metrics."
+        }
+        actions={
+          <div className="flex items-center gap-2 print:hidden">
+            <Button
+              variant="outline"
+              onClick={exportCsv}
+              className="min-h-11 sm:min-h-9 text-xs gap-1.5"
+            >
+              <Download className="size-4" />
+              <span>Export CSV</span>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => window.print()}
+              className="min-h-11 sm:min-h-9 text-xs gap-1.5"
+            >
+              <FileSpreadsheet className="size-4" />
+              <span>Print / PDF</span>
+            </Button>
+          </div>
+        }
+      />
 
       {/* Date & Class Filters */}
       <form
