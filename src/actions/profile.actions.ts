@@ -19,7 +19,7 @@ export type UserProfileData = {
   id: string;
   name: string;
   email: string;
-  role: "ADMIN" | "TEACHER";
+  role: "ADMIN" | "TEACHER" | "PRINCIPAL";
   assignedClasses: string[];
   totalMarkedCount: number;
 };
@@ -60,7 +60,7 @@ export async function getUserProfileAction(): Promise<{
         id: user.id,
         name: user.name,
         email: user.email,
-        role: user.role as "ADMIN" | "TEACHER",
+        role: user.role as "ADMIN" | "TEACHER" | "PRINCIPAL",
         assignedClasses: classNames,
         totalMarkedCount: markedCount,
       },

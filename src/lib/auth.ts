@@ -4,18 +4,25 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
 import { db } from "@/lib/db";
+import {
+  checkRateLimit,
+  recordFailedLoginAttempt,
+  clearLoginAttempts,
+} from "@/lib/rate-limit";
+
+export type AppRole = "ADMIN" | "TEACHER" | "PRINCIPAL";
 
 declare module "next-auth" {
   interface Session {
     user: {
       id: string;
-      role: "ADMIN" | "TEACHER";
+      role: AppRole;
     } & DefaultSession["user"];
   }
 
   interface User {
     id?: string;
-    role?: "ADMIN" | "TEACHER";
+    role?: AppRole;
   }
 }
 
@@ -41,23 +48,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
 
         const { email, password } = parsed.data;
+        const rateLimit = checkRateLimit(email);
+        if (!rateLimit.allowed) {
+          return null;
+        }
 
         try {
           const user = await db.orm.public.User.where({ email }).first();
-          if (!user || !user.passwordHash) {
+          if (!user || !user.isActive || !user.passwordHash) {
+            recordFailedLoginAttempt(email);
             return null;
           }
 
           const passwordsMatch = await bcrypt.compare(password, user.passwordHash);
           if (!passwordsMatch) {
+            recordFailedLoginAttempt(email);
             return null;
           }
 
+          clearLoginAttempts(email);
           return {
             id: user.id,
             name: user.name,
             email: user.email,
-            role: user.role as "ADMIN" | "TEACHER",
+            role: user.role as AppRole,
           };
         } catch (error) {
           console.error("Authorize error in NextAuth:", error);

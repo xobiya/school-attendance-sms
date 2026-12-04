@@ -18,7 +18,7 @@ export const authConfig: NextAuthConfig = {
     session({ session, token }) {
       if (session.user) {
         session.user.id = (token.id as string) || (token.sub as string);
-        session.user.role = token.role as "ADMIN" | "TEACHER";
+        session.user.role = token.role as "ADMIN" | "TEACHER" | "PRINCIPAL";
       }
       return session;
     },
@@ -28,8 +28,14 @@ export const authConfig: NextAuthConfig = {
       const isProtectedPage =
         nextUrl.pathname.startsWith("/dashboard") ||
         nextUrl.pathname.startsWith("/students") ||
+        nextUrl.pathname.startsWith("/guardians") ||
+        nextUrl.pathname.startsWith("/classes") ||
+        nextUrl.pathname.startsWith("/teachers") ||
         nextUrl.pathname.startsWith("/attendance") ||
-        nextUrl.pathname.startsWith("/notifications");
+        nextUrl.pathname.startsWith("/notifications") ||
+        nextUrl.pathname.startsWith("/reports") ||
+        nextUrl.pathname.startsWith("/settings") ||
+        nextUrl.pathname.startsWith("/profile");
 
       if (isProtectedPage) {
         return isLoggedIn;

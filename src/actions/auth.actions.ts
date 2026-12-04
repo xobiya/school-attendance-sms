@@ -2,6 +2,7 @@
 
 import { signIn, signOut } from "@/lib/auth";
 import { AuthError } from "next-auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export type AuthActionResult = {
   ok: boolean;
@@ -20,6 +21,14 @@ export async function loginAction(
     return {
       ok: false,
       error: "Please enter both email and password.",
+    };
+  }
+
+  const rateLimit = checkRateLimit(email);
+  if (!rateLimit.allowed) {
+    return {
+      ok: false,
+      error: `Too many login attempts. Please try again in ${Math.ceil(rateLimit.retryAfterSeconds / 60)} minute(s).`,
     };
   }
 
