@@ -3,6 +3,7 @@
 enum Role {
   ADMIN
   TEACHER
+  PRINCIPAL
 }
 
 enum AttendanceStatus {
@@ -18,6 +19,7 @@ enum NotificationStatus {
   ACCEPTED
   DELIVERED
   FAILED
+  CANCELLED
 }
 
 model User {
@@ -26,15 +28,18 @@ model User {
   name         String
   passwordHash String
   role         Role
+  isActive     Boolean            @default(true)
   classes      TeacherClass[]
   marked       AttendanceRecord[]
+  auditLogs    AuditLog[]
 }
 
 model Class {
-  id       String         @id @default(cuid(2))
-  name     String         @unique
-  students Student[]
-  teachers TeacherClass[]
+  id           String         @id @default(cuid(2))
+  name         String         @unique
+  academicYear String         @default("2025-2026")
+  students     Student[]
+  teachers     TeacherClass[]
 }
 
 model TeacherClass {
@@ -88,6 +93,8 @@ model Notification {
   body          String
   status        NotificationStatus    @default(PENDING)
   providerRef   String?
+  retryCount    Int                   @default(0)
+  lastError     String?
   createdAt     DateTime              @default(now())
   attendance    AttendanceRecord      @relation(fields: [attendanceId], references: [id])
   attempts      NotificationAttempt[]
@@ -104,4 +111,15 @@ model NotificationAttempt {
   rawResponse    Json?
   error          String?
   notification   Notification @relation(fields: [notificationId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid(2))
+  userId    String
+  action    String
+  entity    String
+  entityId  String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
 }
