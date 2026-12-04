@@ -37,8 +37,8 @@ export async function getAttendanceExceptions(): Promise<{
   const exceptions: AttendanceExceptionItem[] = [];
   let lateCount = 0;
   let leaveCount = 0;
-  let unexplainedCount = 0;
-  let correctionsCount = 0;
+  const unexplainedCount = 0;
+  const correctionsCount = 0;
 
   for (const att of allAttendance) {
     if (att.status === "LATE" || att.status === "LEAVE") {

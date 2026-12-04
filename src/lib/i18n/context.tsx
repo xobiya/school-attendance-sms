@@ -30,21 +30,26 @@ function resolveKey(obj: any, path: string): string | undefined {
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = React.useState<Locale>("en");
-
-  React.useEffect(() => {
-    try {
-      const saved = localStorage.getItem("absent_alert_locale");
-      if (saved === "am" || saved === "en") {
-        setLocaleState(saved);
+  const [localeOverride, setLocaleOverride] = React.useState<Locale | null>(null);
+  const storedLocale = React.useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("storage", cb);
+      return () => window.removeEventListener("storage", cb);
+    },
+    () => {
+      try {
+        const saved = localStorage.getItem("absent_alert_locale");
+        return saved === "am" || saved === "en" ? saved : "en";
+      } catch {
+        return "en";
       }
-    } catch {
-      // ignore
-    }
-  }, []);
+    },
+    () => "en" as Locale
+  );
+  const locale: Locale = localeOverride ?? storedLocale;
 
   const setLocale = (next: Locale) => {
-    setLocaleState(next);
+    setLocaleOverride(next);
     try {
       localStorage.setItem("absent_alert_locale", next);
       document.cookie = `NEXT_LOCALE=${next};path=/;max-age=31536000`;

@@ -46,7 +46,7 @@ export type DashboardUser = {
   id: string;
   name?: string | null;
   email?: string | null;
-  role: "ADMIN" | "TEACHER";
+  role: "ADMIN" | "TEACHER" | "PRINCIPAL";
 };
 
 export type NavItem = {
@@ -163,12 +163,16 @@ function ShellInner({ user, children }: DashboardShellProps) {
           icon: LayoutDashboard,
           badge: null,
         },
-        {
-          title: locale === "am" ? "አቴንዳንስ መዝግብ" : "Take Attendance",
-          href: "/attendance",
-          icon: CalendarCheck,
-          badge: null,
-        },
+        ...(user.role !== "PRINCIPAL"
+          ? [
+              {
+                title: locale === "am" ? "አቴንዳንስ መዝግብ" : "Take Attendance",
+                href: "/attendance",
+                icon: CalendarCheck,
+                badge: null,
+              },
+            ]
+          : []),
         {
           title: locale === "am" ? "የ2 ሳምንት እይታ" : "Two-Week Grid",
           href: "/attendance/overview",
@@ -264,6 +268,18 @@ function ShellInner({ user, children }: DashboardShellProps) {
           badge: user.role === "ADMIN" ? "Admin" : null,
           badgeColor: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
         },
+        ...(user.role === "ADMIN"
+          ? [
+              {
+                title: locale === "am" ? "የኦዲት መዝገብ" : "Audit Logs",
+                href: "/audit-logs",
+                icon: Shield,
+                badge: "Admin",
+                badgeColor:
+                  "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
+              },
+            ]
+          : []),
         {
           title: locale === "am" ? "የት/ቤት ቅንብሮች" : "School Settings",
           href: "/settings",
@@ -317,7 +333,7 @@ function ShellInner({ user, children }: DashboardShellProps) {
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-slate-900 dark:text-white text-sm tracking-tight">
-                  AbsentAlert
+                  School Attendance
                 </span>
               </div>
             </Link>
@@ -543,7 +559,7 @@ function ShellInner({ user, children }: DashboardShellProps) {
                       <Bell className="size-3.5" />
                     </div>
                     <span className="font-bold text-slate-900 dark:text-white text-sm">
-                      AbsentAlert
+                      School Attendance
                     </span>
                   </div>
                   <button

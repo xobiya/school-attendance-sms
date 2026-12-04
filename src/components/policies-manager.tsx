@@ -1287,7 +1287,7 @@ export function PoliciesManager() {
                       }
                       className="w-full px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                     >
-                      <option value="GUARDIAN_PREFERRED">Guardian's Preferred Language (Amharic or English)</option>
+                      <option value="GUARDIAN_PREFERRED">Guardian&apos;s Preferred Language (Amharic or English)</option>
                       <option value="SCHOOL_DEFAULT">School Default Language Only</option>
                     </select>
                   </div>

@@ -97,7 +97,7 @@ type Props = {
     id: string;
     email?: string | null;
     name?: string | null;
-    role: "ADMIN" | "TEACHER";
+    role: "ADMIN" | "TEACHER" | "PRINCIPAL";
   };
 };
 
@@ -107,16 +107,16 @@ export function DashboardView({ data, reports, user }: Props) {
   const [retryingId, setRetryingId] = React.useState<string | null>(null);
   const [isBannerDismissed, setIsBannerDismissed] = React.useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = React.useState(false);
-  const [isMounted, setIsMounted] = React.useState(false);
+  const isMounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const [trendMetric, setTrendMetric] = React.useState<"rate" | "count">("rate");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [activeQuestionTab, setActiveQuestionTab] = React.useState<
     "absent" | "missing" | "notified" | "failed" | "recurring"
   >("absent");
-
-  React.useEffect(() => {
-    setIsMounted(true);
-  }, []);
 
   async function handleRetry(notifId: string, studentName: string) {
     if (!data.isAdmin) {
@@ -222,7 +222,7 @@ export function DashboardView({ data, reports, user }: Props) {
       { id: "c5", name: "Grade 11 B", rate: 98, present: 29, absent: 1, total: 30 },
       { id: "c6", name: "Grade 12 A", rate: 95, present: 28, absent: 1, total: 29 },
     ];
-  }, [reports, data.accessibleClasses]);
+  }, [reports]);
 
   // Chronic At-Risk Absentees
   const chronicList = reports?.chronicAbsentees || [

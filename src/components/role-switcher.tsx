@@ -98,23 +98,26 @@ export function RoleSwitcher({ currentRole, onRoleChange }: RoleSwitcherProps) {
   const router = useRouter();
   const { t, locale } = useI18n();
   const [open, setOpen] = React.useState(false);
-  const [activeRole, setActiveRole] = React.useState<SystemRole>(
-    (currentRole as SystemRole) || "ADMIN"
-  );
-
-  React.useEffect(() => {
-    try {
-      const saved = localStorage.getItem("absent_alert_preview_role");
-      if (saved && ROLES_META.some((r) => r.id === saved)) {
-        setActiveRole(saved as SystemRole);
+  const [roleOverride, setRoleOverride] = React.useState<SystemRole | null>(null);
+  const storedRole = React.useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("storage", cb);
+      return () => window.removeEventListener("storage", cb);
+    },
+    () => {
+      try {
+        const saved = localStorage.getItem("absent_alert_preview_role");
+        return saved && ROLES_META.some((r) => r.id === saved) ? (saved as SystemRole) : null;
+      } catch {
+        return null;
       }
-    } catch {
-      // ignore
-    }
-  }, []);
+    },
+    () => null
+  );
+  const activeRole: SystemRole = roleOverride ?? storedRole ?? (currentRole as SystemRole) ?? "ADMIN";
 
   const handleSelectRole = (role: SystemRole) => {
-    setActiveRole(role);
+    setRoleOverride(role);
     try {
       localStorage.setItem("absent_alert_preview_role", role);
     } catch {
