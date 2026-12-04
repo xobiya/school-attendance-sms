@@ -1,6 +1,6 @@
-# AbsentAlert (ትምህርት ቤት የተማሪዎች መቅረት ማሳወቂያ)
+# School Attendance SMS (ትምህርት ቤት የተማሪዎች መቅረት ማሳወቂያ)
 
-> **AbsentAlert** is a high-reliability school attendance tracking and automated SMS notification system tailored for Ethiopian schools. It empowers teachers to quickly mark daily class attendance and automatically alerts parents and guardians via SMS via SMSHub.et the moment a student is absent.
+> **School Attendance SMS** is a high-reliability school attendance tracking and automated SMS notification system tailored for Ethiopian schools. It empowers teachers to quickly mark daily class attendance and automatically alerts parents and guardians via SMS via SMSHub.et the moment a student is absent.
 
 ---
 
@@ -35,7 +35,7 @@
 ## 📁 Project Architecture
 
 ```
-absent-alert/
+school-attendance-sms/
 ├── src/
 │   ├── actions/                  # Next.js Server Actions with RBAC & Zod parsing
 │   │   ├── attendance.actions.ts # Attendance marking & class query actions
@@ -94,10 +94,12 @@ cp .env.example .env
 
 Configure your environment variables in `.env`:
 ```env
-DATABASE_URL="postgresql://user:password@localhost:5432/absentalert"
+DATABASE_URL="postgresql://user:password@localhost:5432/school_attendance"
 AUTH_SECRET="your-32-byte-hex-secret"
+SMS_PROVIDER="smshub"
 SMSHUB_BASE_URL="https://smshub.et"
 SMSHUB_API_KEY="your-smshub-api-key"
+CRON_SECRET="your-cron-secret"
 ```
 
 ### 3. Install Dependencies
@@ -130,6 +132,9 @@ When seeded with `scripts/seed.ts`, the following accounts are available for tes
 |---|---|---|---|
 | **Admin** | `admin@gmail.com` | `admin@123` | Full access across all classes & logs |
 | **Teacher** | `teacher@gmail.com` | `teacher@123` | Assigned to `Class 7 B` |
+| **Principal** | `principal@gmail.com` | `principal@123` | Read-only dashboards & reports |
+
+> **Note:** Placeholder passwords above are for local development/seeding only. Never reuse them in production.
 
 ---
 
@@ -160,3 +165,23 @@ pnpm build
   - Active in-flight mutex lock in `sendOne()` prevents double-dispatching even under simultaneous retry attempts.
 - **Role Guards**: Server Actions check permissions via `requireAdmin()` and `requireClassAccess()`. Teachers attempting to mark attendance or view rosters outside their assigned classes are rejected.
 - **Privacy Protection**: Phone numbers are masked in lists (`+251****44`) for non-admin accounts and never leaked to browser bundles or client logs.
+
+---
+
+## 🔄 Switching SMS Providers (Twilio / Africa's Talking)
+
+The SMS gateway is abstracted behind `SmsProvider` in `src/lib/sms/provider.ts` and resolved in `src/lib/sms/index.ts` via `getSmsProvider()`.
+
+To swap **SMSHub.et** for **Twilio** or **Africa's Talking**:
+1. Create a new adapter class (e.g. `src/lib/sms/twilio.ts` or `src/lib/sms/africastalking.ts`) implementing `SmsProvider` (`name` and `send(to, message): Promise<SendSmsResult>`).
+2. Register the new provider case in `getSmsProvider()` inside `src/lib/sms/index.ts`.
+3. Set `SMS_PROVIDER="twilio"` (or `"africastalking"`) and add the provider's API credentials to `.env`.
+
+---
+
+## ☁️ Deploying to Vercel (with Neon or Supabase)
+
+1. Provision a PostgreSQL database on **Neon** or **Supabase** and copy its connection string to `DATABASE_URL`.
+2. Push the repository to GitHub and import it into **Vercel**.
+3. Configure environment variables in Vercel Project Settings: `DATABASE_URL`, `AUTH_SECRET`, `SMSHUB_BASE_URL`, `SMSHUB_API_KEY`, `CRON_SECRET`, and `SMS_PROVIDER`.
+4. Add a Vercel Cron Job (e.g. every 15 minutes) calling `/api/jobs/retry-sms` with `Authorization: Bearer <CRON_SECRET>` to process failed SMS retries.

@@ -1,7 +1,7 @@
 {
   "en": {
     "common": {
-      "appName": "AbsentAlert",
+      "appName": "School Attendance",
       "tagline": "School Attendance & Parent SMS Notification Platform",
       "navigation": {
         "dashboard": "Dashboard",
