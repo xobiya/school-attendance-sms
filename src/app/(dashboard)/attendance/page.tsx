@@ -19,6 +19,40 @@ export default async function AttendancePage({ searchParams }: AttendancePagePro
   const user = await requireUser();
   const isAdmin = user.role === "ADMIN";
 
+  if (user.role === "PRINCIPAL") {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <CalendarCheck className="size-5 text-slate-700 dark:text-slate-300" />
+            Daily Attendance (Read-Only)
+          </h1>
+        </div>
+        <Card className="border-slate-200 dark:border-slate-800">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Shield className="size-4 text-indigo-600" />
+              Principal Read-Only Access
+            </CardTitle>
+            <CardDescription>
+              Principals have read-only access to dashboards, two-week attendance grids, and reports.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex gap-3">
+            <Link href="/attendance/overview">
+              <Button size="sm">View Two-Week Grid</Button>
+            </Link>
+            <Link href="/reports">
+              <Button variant="outline" size="sm">
+                View Reports
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   // Today in YYYY-MM-DD
   const todayStr = new Date().toISOString().split("T")[0]!;
 

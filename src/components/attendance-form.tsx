@@ -491,7 +491,7 @@ export function AttendanceForm({
       <div className="print-only mb-6">
         <div className="text-center border-b border-slate-300 pb-4 mb-3">
           <h1 className="text-xl font-bold uppercase tracking-wider text-slate-900">
-            AbsentAlert Official School Attendance Roster
+            School Attendance Official Roster
           </h1>
           <p className="text-xs text-slate-600 mt-1">
             Class: <strong>{classes.find((c) => c.id === selectedClassId)?.name || selectedClassId}</strong> | Date: <strong>{selectedDate}</strong> | Total Enrolled: <strong>{initialStudents.length} Students</strong>

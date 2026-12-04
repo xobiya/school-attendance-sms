@@ -11,7 +11,9 @@ import { saveAttendance, getClassAttendance } from "@/lib/services/attendance.se
 import {
   queueAbsenceNotifications,
   dispatchNotifications,
+  cancelUnsentNotificationsForAttendance,
 } from "@/lib/services/notification.service";
+import { writeAuditLog } from "@/lib/services/audit.service";
 import { updateTag, cacheTag } from "next/cache";
 import { CACHE_TAGS } from "@/components/cacheTag";
 
@@ -74,7 +76,16 @@ export async function markAttendance(input: unknown): Promise<ActionResult<{
       entries,
     });
 
-    // 5. Queue and dispatch SMS notifications for absent students
+    // 5. Cancel unsent notifications if an ABSENT mark was changed to another status
+    if (result.changedFromAbsent.length > 0) {
+      try {
+        await cancelUnsentNotificationsForAttendance(result.changedFromAbsent);
+      } catch (cancelErr) {
+        console.error("Failed to cancel unsent notifications:", cancelErr);
+      }
+    }
+
+    // 6. Queue and dispatch SMS notifications for absent students
     let smsQueued = 0;
     let smsSent = 0;
     let smsFailed = 0;
@@ -104,6 +115,21 @@ export async function markAttendance(input: unknown): Promise<ActionResult<{
     updateTag(CACHE_TAGS.ATTENDANCE_OVERVIEW(classId));
     updateTag(CACHE_TAGS.DASHBOARD);
     updateTag(CACHE_TAGS.NOTIFICATIONS);
+
+    await writeAuditLog({
+      userId: user.id,
+      action: "ATTENDANCE_SAVED",
+      entity: "AttendanceRecord",
+      entityId: `${classId}:${date}`,
+      metadata: {
+        classId,
+        date,
+        saved: result.total,
+        created: result.createdCount,
+        updated: result.updatedCount,
+        cancelled: result.changedFromAbsent.length,
+      },
+    });
 
     return {
       ok: true,

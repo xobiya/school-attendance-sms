@@ -26,6 +26,7 @@ export type SavedAttendanceRecord = {
 export type SaveAttendanceResult = {
   records: SavedAttendanceRecord[];
   newlyAbsent: Array<{ studentId: string; recordId: string }>;
+  changedFromAbsent: string[];
   createdCount: number;
   updatedCount: number;
   total: number;
@@ -67,6 +68,7 @@ export async function saveAttendance(params: {
   // 3. Upsert attendance records idempotently
   const records: SavedAttendanceRecord[] = [];
   const newlyAbsent: Array<{ studentId: string; recordId: string }> = [];
+  const changedFromAbsent: string[] = [];
   let createdCount = 0;
   let updatedCount = 0;
 
@@ -79,6 +81,7 @@ export async function saveAttendance(params: {
 
     if (existing) {
       const isNewlyAbsent = existing.status !== "ABSENT" && entry.status === "ABSENT";
+      const isNoLongerAbsent = existing.status === "ABSENT" && entry.status !== "ABSENT";
 
       await db.orm.public.AttendanceRecord.where({ id: existing.id }).update({
         status: entry.status,
@@ -95,6 +98,9 @@ export async function saveAttendance(params: {
 
       if (isNewlyAbsent) {
         newlyAbsent.push({ studentId: entry.studentId, recordId: existing.id });
+      }
+      if (isNoLongerAbsent) {
+        changedFromAbsent.push(existing.id);
       }
 
       updatedCount++;
@@ -125,6 +131,7 @@ export async function saveAttendance(params: {
   return {
     records,
     newlyAbsent,
+    changedFromAbsent,
     createdCount,
     updatedCount,
     total: records.length,
@@ -172,9 +179,9 @@ export async function getClassAttendance(params: {
  * - ADMIN: Returns all classes
  * - TEACHER: Returns only classes linked to the teacher in TeacherClass
  */
-export async function getAccessibleClasses(userId: string, role: "ADMIN" | "TEACHER") {
+export async function getAccessibleClasses(userId: string, role: "ADMIN" | "TEACHER" | "PRINCIPAL") {
   return withDbRetry(async () => {
-    if (role === "ADMIN") {
+    if (role === "ADMIN" || role === "PRINCIPAL") {
       return db.orm.public.Class.all();
     }
     const links = await db.orm.public.TeacherClass.where({ userId }).all();
@@ -270,7 +277,7 @@ export async function getTwoWeekOverview(params: {
   classId: string;
   startDate?: string;
   userId: string;
-  role: "ADMIN" | "TEACHER";
+  role: "ADMIN" | "TEACHER" | "PRINCIPAL";
 }): Promise<TwoWeekOverviewResult> {
   return withDbRetry(async () => {
     const accessibleClasses = await getAccessibleClasses(params.userId, params.role);
@@ -537,7 +544,7 @@ export type DashboardOverviewResult = {
  */
 export async function getDashboardOverview(params: {
   userId: string;
-  role: "ADMIN" | "TEACHER";
+  role: "ADMIN" | "TEACHER" | "PRINCIPAL";
 }): Promise<DashboardOverviewResult> {
   return withDbRetry(async () => {
     const accessibleClasses = await getAccessibleClasses(params.userId, params.role);
