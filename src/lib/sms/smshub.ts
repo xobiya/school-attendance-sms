@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import type { SmsProvider } from "@/lib/sms/provider";
 
 export type SendSmsResult = {
   accepted: boolean;
@@ -214,5 +215,16 @@ export async function sendSms(to: string, message: string): Promise<SendSmsResul
     };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * SmsProvider implementation backed by SMSHub.et REST API.
+ */
+export class SmsHubProvider implements SmsProvider {
+  readonly name = "smshub" as const;
+
+  async send(to: string, message: string): Promise<SendSmsResult> {
+    return sendSms(to, message);
   }
 }

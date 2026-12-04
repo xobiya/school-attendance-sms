@@ -11,9 +11,9 @@ describe("Step 10 - Notification Logic & Formatting", () => {
   it("formats standard absence alert message correctly", () => {
     const msg = absenceMessage("Dawit Haile", "Class 7 B", "2026-10-24");
     expect(msg).toBe(
-      "AbsentAlert: Dawit Haile (Class 7 B) was marked absent on 2026-10-24. Please contact the school if this is unexpected."
+      "School Attendance: Dawit Haile (Class 7 B) was marked absent on 2026-10-24. Please contact the school if this is unexpected."
     );
-    expect(msg).toContain("AbsentAlert:");
+    expect(msg).toContain("School Attendance:");
     expect(msg).toContain("Dawit Haile");
     expect(msg).toContain("Class 7 B");
     expect(msg).toContain("2026-10-24");

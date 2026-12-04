@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { dispatchNotifications } from "@/lib/services/notification.service";
+import {
+  dispatchNotifications,
+  MAX_SMS_RETRIES,
+  computeBackoffMs,
+} from "@/lib/services/notification.service";
 
 /**
  * Step 10.3 - Automated SMS Retry Job
@@ -48,15 +52,26 @@ async function handleRetryJob(req: NextRequest) {
       });
     }
 
-    // 2. Filter for notifications with fewer than 3 attempts
+    // 2. Filter for notifications with fewer than MAX_SMS_RETRIES attempts and whose backoff window has elapsed
     const allAttempts = await db.orm.public.NotificationAttempt.all();
     const attemptCountMap = new Map<string, number>();
+    const lastAttemptAtMap = new Map<string, number>();
     for (const att of allAttempts) {
       attemptCountMap.set(att.notificationId, (attemptCountMap.get(att.notificationId) || 0) + 1);
+      const ts = att.attemptedAt ? new Date(att.attemptedAt).getTime() : 0;
+      const prev = lastAttemptAtMap.get(att.notificationId) || 0;
+      if (ts > prev) lastAttemptAtMap.set(att.notificationId, ts);
     }
 
+    const now = Date.now();
     const eligibleIds = failedNotifs
-      .filter((n) => (attemptCountMap.get(n.id) || 0) < 3)
+      .filter((n) => {
+        const count = attemptCountMap.get(n.id) || 0;
+        if (count >= MAX_SMS_RETRIES) return false;
+        const lastTs = lastAttemptAtMap.get(n.id) || 0;
+        const backoffMs = computeBackoffMs(count);
+        return now - lastTs >= backoffMs;
+      })
       .map((n) => n.id);
 
     if (eligibleIds.length === 0) {

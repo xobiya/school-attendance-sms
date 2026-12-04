@@ -26,6 +26,13 @@ import {
   type SmsTemplate,
 } from "@/lib/services/templates.service";
 
+const SAMPLE_TEMPLATE_VALUES = {
+  student_name: "Almaz Kebede",
+  class_name: "Class 7 B",
+  date: "Oct 25 (ጥቅምት 15)",
+  school_name: "Addis Academy",
+};
+
 export function TemplatesManager() {
   const { t, locale } = useI18n();
 
@@ -33,16 +40,8 @@ export function TemplatesManager() {
   const [selectedTemplate, setSelectedTemplate] = React.useState<SmsTemplate>(DEFAULT_TEMPLATES[0]);
   const [languageFilter, setLanguageFilter] = React.useState<"ALL" | "en" | "am">("ALL");
 
-  // Sample dynamic values for preview
-  const sampleValues = {
-    student_name: "Almaz Kebede",
-    class_name: "Class 7 B",
-    date: "Oct 25 (ጥቅምት 15)",
-    school_name: "Addis Academy",
-  };
-
   const renderedBody = React.useMemo(() => {
-    return renderSmsTemplate(selectedTemplate.body, sampleValues);
+    return renderSmsTemplate(selectedTemplate.body, SAMPLE_TEMPLATE_VALUES);
   }, [selectedTemplate]);
 
   // Account signature automatically appended by SMSHub

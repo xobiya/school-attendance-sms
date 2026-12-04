@@ -1,6 +1,18 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { sendSms, type SendSmsResult } from "@/lib/sms/smshub";
+import { getSmsProvider } from "@/lib/sms";
+import { type SendSmsResult } from "@/lib/sms/smshub";
+
+export const MAX_SMS_RETRIES = 3;
+
+/**
+ * Computes exponential backoff delay in milliseconds for a given retry count.
+ * retryCount 0 -> 0ms, 1 -> 60s, 2 -> 300s (5m), 3 -> 900s (15m).
+ */
+export function computeBackoffMs(retryCount: number): number {
+  if (retryCount <= 0) return 0;
+  return Math.min(15 * 60 * 1000, 60 * 1000 * Math.pow(5, retryCount - 1));
+}
 
 export type QueueNotificationInput = {
   attendanceId: string;
@@ -21,7 +33,7 @@ export type NotificationDispatchResult = {
  * Standard message template for absence alerts.
  */
 export function absenceMessage(studentName: string, className: string, date: string): string {
-  return `AbsentAlert: ${studentName} (${className}) was marked absent on ${date}. Please contact the school if this is unexpected.`;
+  return `School Attendance: ${studentName} (${className}) was marked absent on ${date}. Please contact the school if this is unexpected.`;
 }
 
 /**
@@ -122,7 +134,8 @@ export async function sendOne(notificationId: string): Promise<{
     });
 
     // Call SMS provider
-    const result: SendSmsResult = await sendSms(notif.guardianPhone, notif.body);
+    const provider = getSmsProvider();
+    const result: SendSmsResult = await provider.send(notif.guardianPhone, notif.body);
 
     // Record attempt
     await db.orm.public.NotificationAttempt.create({
@@ -133,9 +146,12 @@ export async function sendOne(notificationId: string): Promise<{
       error: result.error ?? null,
     });
 
-    // Update notification record
+    // Update notification record with retryCount and lastError
+    const currentRetryCount = typeof (notif as any).retryCount === "number" ? (notif as any).retryCount : 0;
     const updates: Record<string, unknown> = {
       status: result.accepted ? "ACCEPTED" : "FAILED",
+      retryCount: result.accepted ? currentRetryCount : currentRetryCount + 1,
+      lastError: result.accepted ? null : (result.error ?? "Delivery failed"),
     };
     if (result.providerRef) {
       updates.providerRef = result.providerRef;
@@ -188,6 +204,29 @@ export async function retryNotification(notificationId: string) {
   return sendOne(notificationId);
 }
 
+/**
+ * Cancels any unsent (PENDING or FAILED) notifications for attendance records
+ * that were changed from ABSENT to another status (PRESENT, LATE, LEAVE).
+ */
+export async function cancelUnsentNotificationsForAttendance(
+  attendanceIds: string[]
+): Promise<number> {
+  let cancelled = 0;
+  for (const attendanceId of attendanceIds) {
+    const existing = await db.orm.public.Notification.where({ attendanceId }).all();
+    for (const notif of existing) {
+      if (notif.status === "PENDING" || notif.status === "FAILED") {
+        await db.orm.public.Notification.where({ id: notif.id }).update({
+          status: "CANCELLED",
+          lastError: "Cancelled because attendance status changed from ABSENT",
+        });
+        cancelled++;
+      }
+    }
+  }
+  return cancelled;
+}
+
 export type NotificationHistoryAttempt = {
   id: string;
   attemptedAt: string;
@@ -234,8 +273,8 @@ export type NotificationHistorySummary = {
 
 export type NotificationHistoryParams = {
   userId: string;
-  role: "ADMIN" | "TEACHER";
-  status?: "PENDING" | "SENDING" | "ACCEPTED" | "DELIVERED" | "FAILED";
+  role: "ADMIN" | "TEACHER" | "PRINCIPAL";
+  status?: "PENDING" | "SENDING" | "ACCEPTED" | "DELIVERED" | "FAILED" | "CANCELLED";
   classId?: string;
   search?: string;
   page?: number;

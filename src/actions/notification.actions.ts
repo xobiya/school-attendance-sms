@@ -5,6 +5,7 @@ import { CACHE_TAGS } from "@/components/cacheTag";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/guards";
+import { writeAuditLog } from "@/lib/services/audit.service";
 import {
   dispatchNotifications,
   getNotificationHistory,
@@ -14,7 +15,7 @@ import {
 } from "@/lib/services/notification.service";
 
 const listNotificationsSchema = z.object({
-  status: z.enum(["PENDING", "SENDING", "ACCEPTED", "DELIVERED", "FAILED"]).optional(),
+  status: z.enum(["PENDING", "SENDING", "ACCEPTED", "DELIVERED", "FAILED", "CANCELLED"]).optional(),
   classId: z.string().optional(),
   search: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -60,10 +61,17 @@ export async function retryNotification(notificationId: string): Promise<{
   error?: string;
   providerRef?: string;
 }> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const id = z.string().min(1, "Notification ID is required").parse(notificationId);
 
   const res = await sendOne(id);
+  await writeAuditLog({
+    userId: admin.id,
+    action: "SMS_MANUAL_RETRY",
+    entity: "Notification",
+    entityId: id,
+    metadata: { ok: res.ok },
+  });
   updateTag(CACHE_TAGS.NOTIFICATIONS);
   updateTag(CACHE_TAGS.NOTIFICATION(id));
   updateTag(CACHE_TAGS.DASHBOARD);
@@ -89,7 +97,7 @@ export async function batchRetryFailedNotificationsAction(): Promise<{
   error?: string;
 }> {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const failedNotifs = await db.orm.public.Notification.where({
       status: "FAILED",
@@ -101,6 +109,14 @@ export async function batchRetryFailedNotificationsAction(): Promise<{
 
     const ids = failedNotifs.map((n) => n.id);
     const result: NotificationDispatchResult = await dispatchNotifications(ids);
+
+    await writeAuditLog({
+      userId: admin.id,
+      action: "SMS_MANUAL_RETRY",
+      entity: "Notification",
+      entityId: "BATCH",
+      metadata: { total: result.total, sent: result.sent, failed: result.failed },
+    });
 
     updateTag(CACHE_TAGS.NOTIFICATIONS);
     updateTag(CACHE_TAGS.DASHBOARD);
