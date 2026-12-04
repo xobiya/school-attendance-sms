@@ -10,6 +10,7 @@ export const classSchema = z.object({
     .trim()
     .min(1, "Class name is required")
     .max(50, "Class name must not exceed 50 characters"),
+  academicYear: z.string().trim().min(4).max(20).optional().default("2025-2026"),
 });
 
 export const createClassSchema = classSchema;
@@ -31,6 +32,7 @@ export const classFormSchema = z.object({
     .min(1, "Section is required")
     .max(15, "Section must not exceed 15 characters"),
   customName: z.string().trim().max(50).optional(),
+  academicYear: z.string().trim().min(4).max(20).optional().default("2025-2026"),
   teacherIds: z.array(z.string()).optional(),
 });
 
@@ -46,6 +48,7 @@ export const updateClassSchema = z.object({
     .trim()
     .min(1, "Class name is required")
     .max(50, "Class name must not exceed 50 characters"),
+  academicYear: z.string().trim().min(4).max(20).optional(),
   teacherIds: z.array(z.string()).optional(),
 });
 

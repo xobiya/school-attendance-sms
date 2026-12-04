@@ -80,6 +80,9 @@ vi.mock("@/lib/db", () => ({
             return newUser;
           }),
         },
+        AuditLog: {
+          create: vi.fn(async () => ({})),
+        },
         Class: {
           all: vi.fn(async () => [...mockClasses]),
           where: vi.fn((query: Partial<ClassRecord>) => ({

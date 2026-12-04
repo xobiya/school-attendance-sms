@@ -17,6 +17,7 @@ import { idSchema } from "@/lib/validations/common";
 export type ClassItemWithDetails = {
   id: string;
   name: string;
+  academicYear: string;
   grade: string;
   section: string;
   activeStudentCount: number;
@@ -85,6 +86,7 @@ export async function listClassesWithDetails(): Promise<ClassItemWithDetails[]> 
     return {
       id: cls.id,
       name: cls.name,
+      academicYear: cls.academicYear || "2025-2026",
       grade: parsed.grade,
       section: parsed.section,
       activeStudentCount: activeStudentCounts.get(cls.id) || 0,
@@ -130,6 +132,7 @@ export async function createClassAction(input: unknown): Promise<ActionResult<{ 
 
     // Support either structured { grade, section, customName, teacherIds } or { name, teacherIds }
     let finalName: string;
+    let academicYear = "2025-2026";
     let teacherIds: string[] = [];
 
     const structuredParse = classFormSchema.safeParse(input);
@@ -139,6 +142,7 @@ export async function createClassAction(input: unknown): Promise<ActionResult<{ 
         structuredParse.data.section,
         structuredParse.data.customName
       );
+      academicYear = structuredParse.data.academicYear || "2025-2026";
       teacherIds = structuredParse.data.teacherIds || [];
     } else {
       const basicParse = classSchema.and(z.object({ teacherIds: z.array(z.string()).optional() })).safeParse(input);
@@ -149,6 +153,7 @@ export async function createClassAction(input: unknown): Promise<ActionResult<{ 
         };
       }
       finalName = basicParse.data.name.trim();
+      academicYear = basicParse.data.academicYear || "2025-2026";
       teacherIds = basicParse.data.teacherIds || [];
     }
 
@@ -165,6 +170,7 @@ export async function createClassAction(input: unknown): Promise<ActionResult<{ 
     // Create Class
     const createdClass = await db.orm.public.Class.create({
       name: finalName,
+      academicYear,
     });
 
     // Assign teachers if specified
@@ -206,7 +212,7 @@ export async function updateClassAction(input: unknown): Promise<ActionResult> {
       return { ok: false, error: parsed.error.issues[0]?.message || "Invalid update payload" };
     }
 
-    const { id, name, teacherIds } = parsed.data;
+    const { id, name, academicYear, teacherIds } = parsed.data;
     const finalName = name.trim();
 
     // Verify class exists
@@ -226,9 +232,11 @@ export async function updateClassAction(input: unknown): Promise<ActionResult> {
     }
 
     // Update class name
-    await db.orm.public.Class.where({ id }).update({
-      name: finalName,
-    });
+    const updates: Record<string, unknown> = { name: finalName };
+    if (academicYear) {
+      updates.academicYear = academicYear;
+    }
+    await db.orm.public.Class.where({ id }).update(updates);
 
     // Sync teacher assignments if provided
     if (teacherIds !== undefined) {

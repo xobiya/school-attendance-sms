@@ -5,6 +5,7 @@ import { CACHE_TAGS } from "@/components/cacheTag";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/guards";
+import { writeAuditLog } from "@/lib/services/audit.service";
 import {
   createTeacherSchema,
   updateTeacherSchema,
@@ -122,7 +123,7 @@ export async function createTeacherAction(
   input: unknown
 ): Promise<ActionResult<{ id: string; name: string; email: string }>> {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const parsed = createTeacherSchema.safeParse(input);
     if (!parsed.success) {
@@ -173,6 +174,14 @@ export async function createTeacherAction(
     updateTag(CACHE_TAGS.ATTENDANCE);
     updateTag(CACHE_TAGS.DASHBOARD);
 
+    await writeAuditLog({
+      userId: admin.id,
+      action: "USER_CREATED",
+      entity: "User",
+      entityId: createdTeacher.id,
+      metadata: { role: "TEACHER", classIds },
+    });
+
     return {
       ok: true,
       data: {
@@ -194,7 +203,7 @@ export async function createTeacherAction(
  */
 export async function updateTeacherAction(input: unknown): Promise<ActionResult> {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const parsed = updateTeacherSchema.safeParse(input);
     if (!parsed.success) {
@@ -288,7 +297,7 @@ export async function updateTeacherAction(input: unknown): Promise<ActionResult>
  */
 export async function deleteTeacherAction(teacherId: string): Promise<ActionResult> {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const id = idSchema.parse(teacherId);
 
@@ -318,6 +327,14 @@ export async function deleteTeacherAction(teacherId: string): Promise<ActionResu
     // Safe to delete
     await db.orm.public.User.where({ id }).delete();
 
+    await writeAuditLog({
+      userId: admin.id,
+      action: "USER_DELETED",
+      entity: "User",
+      entityId: id,
+      metadata: { role: "TEACHER" },
+    });
+
     updateTag(CACHE_TAGS.TEACHERS);
     updateTag(CACHE_TAGS.TEACHER(id));
     updateTag(CACHE_TAGS.CLASSES);
@@ -338,7 +355,7 @@ export async function assignClassesToTeacherAction(
   classIds: string[]
 ): Promise<ActionResult> {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const parsed = assignTeacherClassesSchema.safeParse({ teacherId, classIds });
     if (!parsed.success) {
@@ -386,8 +403,52 @@ export async function assignClassesToTeacherAction(
     updateTag(CACHE_TAGS.ATTENDANCE);
     updateTag(CACHE_TAGS.DASHBOARD);
 
+    await writeAuditLog({
+      userId: admin.id,
+      action: "TEACHER_CLASSES_ASSIGNED",
+      entity: "TeacherClass",
+      entityId: tId,
+      metadata: { classIds: targetIds },
+    });
+
     return { ok: true };
   } catch (error: any) {
     return { ok: false, error: error.message || "Failed to update class assignments" };
+  }
+}
+
+/**
+ * Activates or deactivates a user account (Admin only).
+ * Inactive users cannot sign in.
+ */
+export async function setUserActiveAction(
+  userId: string,
+  isActive: boolean
+): Promise<ActionResult> {
+  try {
+    const admin = await requireAdmin();
+    const id = idSchema.parse(userId);
+    if (id === admin.id && !isActive) {
+      return { ok: false, error: "You cannot deactivate your own admin account." };
+    }
+
+    const user = await db.orm.public.User.where({ id }).first();
+    if (!user) {
+      return { ok: false, error: "User not found" };
+    }
+
+    await db.orm.public.User.where({ id }).update({ isActive });
+    await writeAuditLog({
+      userId: admin.id,
+      action: "USER_UPDATED",
+      entity: "User",
+      entityId: id,
+      metadata: { isActive },
+    });
+
+    updateTag(CACHE_TAGS.TEACHERS);
+    return { ok: true };
+  } catch (error: any) {
+    return { ok: false, error: error.message || "Failed to update user status" };
   }
 }
