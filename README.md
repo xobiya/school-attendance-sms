@@ -184,4 +184,13 @@ To swap **SMSHub.et** for **Twilio** or **Africa's Talking**:
 1. Provision a PostgreSQL database on **Neon** or **Supabase** and copy its connection string to `DATABASE_URL`.
 2. Push the repository to GitHub and import it into **Vercel**.
 3. Configure environment variables in Vercel Project Settings: `DATABASE_URL`, `AUTH_SECRET`, `SMSHUB_BASE_URL`, `SMSHUB_API_KEY`, `CRON_SECRET`, and `SMS_PROVIDER`.
-4. Add a Vercel Cron Job (e.g. every 15 minutes) calling `/api/jobs/retry-sms` with `Authorization: Bearer <CRON_SECRET>` to process failed SMS retries.
+4. Add a Vercel Cron Job calling `/api/jobs/retry-sms` with `Authorization: Bearer <CRON_SECRET>` to process failed SMS retries. The included `vercel.json` schedules this daily (`0 0 * * *`), which is the maximum frequency allowed on Vercel's Hobby plan; on a Pro plan you can change it to every 15 minutes (`*/15 * * * *`).
+
+### Live deployment
+
+- **App**: https://school-attendance-sms-mu.vercel.app
+- **Repository**: https://github.com/xobiya/school-attendance-sms
+- **Database**: Neon Postgres — project `school-attendance-sms`, branch `main`
+- **Vercel project**: `xobiyas-projects/school-attendance-sms` (linked to the GitHub repo for automatic deploys)
+
+The production database is seeded with the default development accounts listed above (`admin@gmail.com`, `teacher@gmail.com`, `principal@gmail.com`). Change those passwords before using the system with real school data.
