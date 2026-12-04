@@ -169,8 +169,8 @@ export function DashboardView({ data, reports, user }: Props) {
         }
       />
 
-      {/* Low SMS Credit Warning */}
-      {data.smsCreditStatus?.isLowBalance && !isBannerDismissed && (
+      {/* Low SMS Credit Warning (Admin only) */}
+      {isAdmin && data.smsCreditStatus?.isLowBalance && !isBannerDismissed && (
         <div
           role="alert"
           className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl border border-status-leave-border bg-status-leave-bg text-status-leave"
